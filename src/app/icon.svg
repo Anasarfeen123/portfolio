@@ -1,4 +1,8 @@
 <svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-  <rect width="64" height="64" rx="14" fill="#030712"/>
-  <text x="32" y="43" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="30" font-weight="700" fill="#e08214">A</text>
+  <rect width="64" height="64" rx="14" fill="#5e2750"/>
+  <rect x="9" y="13" width="46" height="40" rx="12" fill="#ff7043"/>
+  <ellipse cx="23" cy="32" rx="8" ry="9.5" fill="#fff"/>
+  <ellipse cx="41" cy="32" rx="8" ry="9.5" fill="#fff"/>
+  <circle cx="25.5" cy="34" r="4.4" fill="#12292e"/>
+  <circle cx="43.5" cy="34" r="4.4" fill="#12292e"/>
 </svg>

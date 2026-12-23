@@ -1,65 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import matter from "gray-matter";
-import { Pencil, Plus } from "lucide-react";
-import { listBlogFiles, getFile } from "@/lib/github-content";
-import { DeleteButton } from "@/components/admin/DeleteButton";
+import { ArrowRight } from "lucide-react";
+import { experience, profile, projects } from "@/data/portfolio";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
-// Always fresh from GitHub, never cached — this reflects a publish instantly,
-// unlike the public /blog pages which are static and only refresh on the
-// redeploy a publish triggers. See src/lib/github-content.ts.
-export const dynamic = "force-dynamic";
 
-async function loadPostSummaries() {
-  const files = await listBlogFiles();
-  const posts = await Promise.all(
-    files.map(async (f) => {
-      const file = await getFile(f.path);
-      const { data } = matter(file?.content ?? "");
-      return { slug: f.slug, title: String(data.title ?? f.slug), date: String(data.date ?? "") };
-    })
-  );
-  return posts.sort((a, b) => (a.date < b.date ? 1 : -1));
-}
-
-export default async function AdminDashboardPage() {
-  const posts = await loadPostSummaries();
+/** Overview: one row per editable area, with a count from the deployed build.
+ * Each editor reads live from GitHub, so it can be ahead of these numbers for
+ * the ~30–90s a redeploy takes after a save. */
+export default function AdminOverviewPage() {
+  const areas = [
+    { href: "/admin/projects", title: "Projects", meta: `${projects.length} projects · ${projects.filter((p) => p.featured).length} featured` },
+    { href: "/admin/experience", title: "Experience", meta: `${experience.length} roles` },
+    { href: "/admin/profile", title: "Profile", meta: `${profile.name} · ${profile.role}` },
+    { href: "/admin/resume", title: "Résumé", meta: "Replace public/Resume.pdf" },
+    { href: "/admin/analytics", title: "Analytics", meta: "Vercel Web Analytics" },
+  ];
 
   return (
     <div className="admin-page-inner">
       <div className="admin-page-header">
         <div>
           <div className="kicker">Admin</div>
-          <h1 className="admin-page-title">Posts</h1>
+          <h1 className="admin-page-title">Overview</h1>
         </div>
-        <Link href="/admin/new" className="admin-primary-button">
-          <Plus size={14} /> New Post
-        </Link>
       </div>
-
-      {posts.length === 0 ? (
-        <p className="admin-empty">No posts yet — click &ldquo;New Post&rdquo; to write one.</p>
-      ) : (
-        <div className="admin-post-list">
-          {posts.map((post) => (
-            <div key={post.slug} className="admin-post-row">
-              <div>
-                <div className="admin-post-row-title">{post.title}</div>
-                <div className="admin-post-row-meta">
-                  {post.date || "no date"} · /blog/{post.slug}
-                </div>
-              </div>
-              <div className="admin-post-row-actions">
-                <Link href={`/admin/${post.slug}/edit`} className="admin-icon-link" title={`Edit ${post.slug}`}>
-                  <Pencil size={14} />
-                </Link>
-                <DeleteButton endpoint={`/api/admin/posts/${post.slug}`} label={post.slug} />
-              </div>
+      <div className="admin-post-list">
+        {areas.map((a) => (
+          <Link key={a.href} href={a.href} className="admin-post-row">
+            <div>
+              <div className="admin-post-row-title">{a.title}</div>
+              <div className="admin-post-row-meta">{a.meta}</div>
             </div>
-          ))}
-        </div>
-      )}
+            <ArrowRight size={14} />
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

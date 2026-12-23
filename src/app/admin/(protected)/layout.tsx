@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { LogOut, Plus } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { ADMIN_GITHUB_LOGIN } from "@/lib/admin";
 
-// Route-group layout — only wraps /admin, /admin/new, /admin/[slug]/edit, NOT
+// Route-group layout — wraps every /admin page, NOT
 // /admin/login (a sibling outside this group), so this redirect can never
 // loop against the sign-in page. src/proxy.ts already redirects unauthenticated
 // browser requests before they get here; this is the second, independent check.
@@ -22,10 +22,7 @@ export default async function AdminProtectedLayout({ children }: { children: Rea
         </Link>
         <nav className="admin-header-actions">
           <Link href="/admin" className="admin-header-link">
-            Posts
-          </Link>
-          <Link href="/admin/til" className="admin-header-link">
-            TIL
+            Overview
           </Link>
           <Link href="/admin/projects" className="admin-header-link">
             Projects
@@ -42,11 +39,8 @@ export default async function AdminProtectedLayout({ children }: { children: Rea
           <Link href="/admin/analytics" className="admin-header-link">
             Analytics
           </Link>
-          <Link href="/admin/new" className="admin-header-link">
-            <Plus size={13} /> New Post
-          </Link>
-          <Link href="/blog" className="admin-header-link">
-            View Blog
+          <Link href="/" className="admin-header-link">
+            View site
           </Link>
           <form
             action={async () => {

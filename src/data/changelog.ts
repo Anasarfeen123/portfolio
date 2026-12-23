@@ -17,7 +17,7 @@ export interface ChangelogEntry {
 const CONVENTIONAL_COMMIT = /^(\w+)(\([^)]+\))?:\s*(.+)$/;
 
 // Server-only (execSync, node:child_process) — never import this from a
-// client component. Runs once at build time, same as blog.ts/til.ts reading
+// client component. Runs once at build time, like other build-time data reading
 // content off disk; the changelog is whatever main looked like at build,
 // refreshed on every redeploy since every push already triggers one.
 function loadChangelog(): ChangelogEntry[] {

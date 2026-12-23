@@ -22,13 +22,15 @@
       "Curriculum Learning"
     ],
     "github": "https://github.com/Vision-based-Rover/Autonomous-Rover",
+    "trashed": true,
     "image": "/projects/rover.png",
     "links": [
       {
         "label": "Showcase Site",
         "href": "https://github.com/Vision-based-Rover/Autonomous-Rover-Website"
       }
-    ]
+    ],
+    "demo": "https://autonom-rover-mic.onrender.com/index.html"
   },
   {
     "id": "amazecc",
@@ -64,6 +66,33 @@
         "href": "https://github.com/AmazeContinuityProjects/AmazeCC-Dashboard"
       }
     ]
+  },
+  {
+    "id": "radar",
+    "repoName": "Anasarfeen123/RADAR",
+    "title": "RADAR – Space Debris Collision Avoidance",
+    "category": "AI & Machine Learning",
+    "featured": true,
+    "signal": "Screens thousands of orbiting objects for close approaches and ranks the collision risk with machine learning. Won the Smart India Hackathon internal round.",
+    "problem": "Thousands of satellites and debris fragments share low Earth orbit, and operators need to know which close approaches are actually dangerous, and what manoeuvre would avoid them.",
+    "architecture": [
+      "Ingests live TLE data from Celestrak and propagates every object's orbit with SGP4 over a configurable horizon (e.g. 72 hours)",
+      "Two-stage conjunction screening (coarse filter, then kd-tree fine filter), with collision probability from Foster's 2D method or Monte Carlo",
+      "LightGBM risk ranking with SHAP explanations, minimum Δv avoidance manoeuvres from Hill's equations, served by FastAPI to a React + Cesium 3D dashboard"
+    ],
+    "impact": "A five-person Smart India Hackathon build (Space Technology track) that won the internal round: an end-to-end space-situational-awareness pipeline from raw orbital data to a ranked, explained list of risks.",
+    "technologies": [
+      "Python",
+      "FastAPI",
+      "SGP4",
+      "LightGBM",
+      "SHAP",
+      "React",
+      "Cesium"
+    ],
+    "github": "https://github.com/Anasarfeen123/RADAR",
+    "trashed": true,
+    "image": "/projects/radar.jpg"
   },
   {
     "id": "amazecc_mobile",
@@ -106,6 +135,30 @@
     "github": "https://github.com/AmazeContinuityProjects/AmazeCC-CLI"
   },
   {
+    "id": "lumen",
+    "repoName": "Anasarfeen123/lumen",
+    "title": "Lumen – A Desktop for Hyprland",
+    "category": "Systems & Tools",
+    "signal": "A calm, capable desktop for Hyprland: a floating glass bar with a Dynamic Island, one design system for everything.",
+    "problem": "A Hyprland setup is usually a pile of separate bars, launchers and widgets that never look or behave like one product.",
+    "architecture": [
+      "Quickshell (QML) shell: a floating glass bar with a Dynamic Island that grows for music, notifications, volume, timers and downloads",
+      "Control centre, notifications and planner sidebars, an Alt+Tab switcher with live previews, a clipboard history and a launcher",
+      "Lock screen with Face ID, a settings app, and Lumen Halo, an assistant that can run entirely on-device; installers for Fedora, Arch, Debian/Ubuntu and openSUSE"
+    ],
+    "impact": "Turns Hyprland into one coherent desktop, released under GPL-3.0 with a public showcase page.",
+    "technologies": [
+      "QML",
+      "Quickshell",
+      "Hyprland",
+      "Python",
+      "Shell"
+    ],
+    "github": "https://github.com/Anasarfeen123/lumen",
+    "demo": "https://anasarfeen123.github.io/lumen/showcase/",
+    "image": "/projects/lumen.jpg"
+  },
+  {
     "id": "relay",
     "repoName": "ivan-george710/SPONSOR-HELP",
     "title": "Relay – Club Sponsorship CRM",
@@ -126,7 +179,8 @@
       "PostgreSQL",
       "Gmail API"
     ],
-    "github": "https://github.com/ivan-george710/SPONSOR-HELP"
+    "github": "https://github.com/ivan-george710/SPONSOR-HELP",
+    "trashed": true
   },
   {
     "id": "collego",
@@ -147,7 +201,9 @@
       "CSS Animation",
       "Product Design"
     ],
-    "github": "https://github.com/ANASARFEEN123/collego"
+    "github": "https://github.com/ANASARFEEN123/collego",
+    "image": "/projects/collego.jpg",
+    "demo": "https://anasarfeen123.github.io/collego/"
   },
   {
     "id": "spell_masters",
@@ -191,7 +247,9 @@
       "LLM Integration",
       "Docker"
     ],
-    "github": "https://github.com/micvitc/Club-Expo-AIvsChampions"
+    "github": "https://github.com/micvitc/Club-Expo-AIvsChampions",
+    "demo": "https://rival-battle.mobius-api-monitor.workers.dev",
+    "image": "/projects/poke_ai.jpg"
   },
   {
     "id": "reverse_akinator",
@@ -235,7 +293,8 @@
       "Streamlit"
     ],
     "github": "https://github.com/Anasarfeen123/Celeb_Classifier",
-    "demo": "https://celebritylookalike.streamlit.app/"
+    "demo": "https://anasarfeen123.github.io/Celeb_Classifier/",
+    "image": "/projects/celeb.jpg"
   },
   {
     "id": "clanofcode",
@@ -257,7 +316,8 @@
       "Vercel"
     ],
     "github": "https://github.com/Anasarfeen123/ClanofCode",
-    "demo": "https://symptom-checker-five.vercel.app"
+    "demo": "https://symptom-checker-five.vercel.app",
+    "image": "/projects/clanofcode.jpg"
   },
   {
     "id": "ai_hub",
@@ -279,7 +339,8 @@
       "GitHub Pages"
     ],
     "github": "https://github.com/Anasarfeen123/AI_Hub",
-    "demo": "https://anasarfeen123.github.io/AI_Hub/"
+    "demo": "https://anasarfeen123.github.io/AI_Hub/",
+    "image": "/projects/ai_hub.jpg"
   },
   {
     "id": "wikirace",
@@ -305,7 +366,9 @@
         "label": "Vercel deploy variant",
         "href": "https://github.com/Anasarfeen123/wikirace-web"
       }
-    ]
+    ],
+    "image": "/projects/wikirace.jpg",
+    "demo": "https://anasarfeen123.github.io/Wikirace/"
   },
   {
     "id": "ascii_cam",
@@ -328,7 +391,7 @@
     ],
     "github": "https://github.com/Anasarfeen123/ascii_cam",
     "demo": "https://anasarfeen123.github.io/ascii_cam/",
-    "image": "/projects/ascii_cam.png"
+    "image": "/projects/ascii_cam_color.jpg"
   },
   {
     "id": "musicalterm",
@@ -349,7 +412,9 @@
       "Audio Streaming",
       "Terminal UI"
     ],
-    "github": "https://github.com/Anasarfeen123/MusicalTerm"
+    "github": "https://github.com/Anasarfeen123/MusicalTerm",
+    "image": "/projects/musicalterm.jpg",
+    "demo": "https://anasarfeen123.github.io/MusicalTerm/"
   },
   {
     "id": "signal",
@@ -372,7 +437,8 @@
       "Leaflet.js"
     ],
     "github": "https://github.com/Anasarfeen123/campus-signal-mapper",
-    "demo": "https://vitc-signal-mapper.onrender.com/"
+    "demo": "https://vitc-signal-map.mobius-api-monitor.workers.dev/",
+    "image": "/projects/signal.jpg"
   },
   {
     "id": "smart_solar",
@@ -394,7 +460,9 @@
       "Servo Control",
       "RTC (DS3231)"
     ],
-    "github": "https://github.com/Anasarfeen123/Smart-Solar-Panel"
+    "github": "https://github.com/Anasarfeen123/Smart-Solar-Panel",
+    "demo": "https://anasarfeen123.github.io/Smart-Solar-Panel/",
+    "image": "/projects/smart_solar.jpg"
   },
   {
     "id": "vit_recommendor",
@@ -435,7 +503,9 @@
       "Pandas",
       "Scikit-Learn"
     ],
-    "github": "https://github.com/Anasarfeen123/Movie_prediction_AI"
+    "github": "https://github.com/Anasarfeen123/Movie_prediction_AI",
+    "demo": "https://anasarfeen123.github.io/Movie_prediction_AI/",
+    "image": "/projects/movie_prediction.jpg"
   },
   {
     "id": "breakout",
@@ -456,7 +526,9 @@
       "Arcade Physics",
       "Audio State Machine"
     ],
-    "github": "https://github.com/Anasarfeen123/breakout"
+    "github": "https://github.com/Anasarfeen123/breakout",
+    "demo": "https://anasarfeen123.github.io/arcade/#breakout",
+    "image": "/projects/breakout.jpg"
   },
   {
     "id": "convoy_gol",
@@ -477,7 +549,9 @@
       "Cellular Automata",
       "Algorithms"
     ],
-    "github": "https://github.com/Anasarfeen123/convoy_gol"
+    "github": "https://github.com/Anasarfeen123/convoy_gol",
+    "image": "/projects/convoy_gol.png",
+    "demo": "https://anasarfeen123.github.io/arcade/#life"
   },
   {
     "id": "snake_ai",
@@ -498,7 +572,9 @@
       "A* Search",
       "Greedy Search"
     ],
-    "github": "https://github.com/Anasarfeen123/snake"
+    "github": "https://github.com/Anasarfeen123/snake",
+    "demo": "https://anasarfeen123.github.io/arcade/#snake",
+    "image": "/projects/snake_ai.jpg"
   },
   {
     "id": "tetris",
@@ -518,7 +594,9 @@
       "Pygame",
       "Game Mechanics"
     ],
-    "github": "https://github.com/Anasarfeen123/tetris"
+    "github": "https://github.com/Anasarfeen123/tetris",
+    "demo": "https://anasarfeen123.github.io/arcade/#tetris",
+    "image": "/projects/tetris.jpg"
   },
   {
     "id": "solar_sandbox",
@@ -539,7 +617,9 @@
       "Physics Simulation",
       "N-Body Gravity"
     ],
-    "github": "https://github.com/Anasarfeen123/py_solar_sys"
+    "github": "https://github.com/Anasarfeen123/py_solar_sys",
+    "demo": "https://anasarfeen123.github.io/py_solar_sys/",
+    "image": "/projects/solar_sandbox.jpg"
   },
   {
     "id": "dotfiles",

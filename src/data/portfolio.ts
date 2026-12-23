@@ -1,18 +1,9 @@
-// Some of the data below (projects, profile, experience) lives in
-// content/*.json, git-backed and editable via /admin, same pattern as
-// src/data/blog.ts — `journey` and `skillClusters` are deliberately NOT
-// migrated (change rarely, more structural) and stay hardcoded below.
-// Unlike blog.ts —
-// except unlike blog.ts, this module is imported by client components too
-// (ScrollExperience, ProjectsView, etc.), so it can't do an fs.readFileSync
-// at module scope: bundlers can't ship node:fs to the browser. A static
-// `import ... from "*.json"` sidesteps that — Turbopack/webpack inline JSON
-// imports into the bundle at build time same as any other module, safe for
-// both server and client. The one behavioral consequence: like every other
-// admin-published change, an edit here only shows up after the redeploy
-// the commit triggers, not before — same "~30–90s" model as blog posts,
-// not a new one. The admin dashboard itself doesn't use this static import
-// at all — it reads live from the GitHub API instead (src/lib/github-content.ts).
+// Projects, profile and experience live in content/*.json: git-backed and
+// edited through /admin. `journey` and `skillClusters` change rarely and stay
+// hardcoded below. This module is imported by client components too, so it
+// uses static JSON imports (inlined at build time) rather than node:fs. An
+// admin edit shows up after the redeploy its commit triggers (~30–90s); the
+// admin dashboard itself reads live from the GitHub API instead.
 import projectsData from "../../content/projects.json";
 import profileData from "../../content/profile.json";
 import experienceData from "../../content/experience.json";
@@ -57,6 +48,8 @@ export type Project = {
   impact: string;
   technologies: string[];
   github: string;
+  /** The repository is private, so its source is shown in the Trash instead of linked. */
+  trashed?: boolean;
   demo?: string;
   image?: string;
   /** Extra repos/services that belong to the same product (API, admin, mobile client, sibling repos). */

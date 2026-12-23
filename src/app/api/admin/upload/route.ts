@@ -46,12 +46,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const kind = body.kind === "project" ? "project" : body.kind === "blog" ? "blog" : null;
+  const kind = body.kind === "project" ? "project" : null;
   const ownerId = typeof body.ownerId === "string" ? body.ownerId : "";
   const filename = typeof body.filename === "string" ? body.filename : "";
   const dataBase64 = typeof body.dataBase64 === "string" ? body.dataBase64 : "";
 
-  if (!kind) return NextResponse.json({ error: "kind must be 'blog' or 'project'" }, { status: 400 });
+  if (!kind) return NextResponse.json({ error: "kind must be 'project'" }, { status: 400 });
   if (!OWNER_ID_RE.test(ownerId)) return NextResponse.json({ error: "Invalid owner id" }, { status: 400 });
 
   const ext = filename.split(".").pop()?.toLowerCase() ?? "";
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   // client-supplied beyond the validated ownerId/extension above — never
   // accept a raw path from the client.
   const safeName = `${Date.now()}-${slugifyFilename(filename) || "image"}.${safeExt}`;
-  const dir = kind === "blog" ? `public/uploads/blog/${ownerId}` : `public/uploads/projects/${ownerId}`;
+  const dir = `public/uploads/projects/${ownerId}`;
   const repoPath = `${dir}/${safeName}`;
   const publicUrl = `/${dir.replace(/^public\//, "")}/${safeName}`;
 

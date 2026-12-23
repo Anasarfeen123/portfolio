@@ -9,7 +9,7 @@ import {
   todayISO,
   type VisitsAggregateRow,
 } from "@/lib/vercel-analytics";
-import { blogPosts } from "@/data/blog";
+import { projects } from "@/data/portfolio";
 import { TrendChart, type TrendPoint } from "@/components/admin/analytics/TrendChart";
 import { BarList, type BarRow } from "@/components/admin/analytics/BarList";
 
@@ -46,10 +46,10 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
       getVisitsAggregate({ since, until, by: "country", limit: 8 }),
       getVisitsAggregate({ since, until, by: "deviceType", limit: 8 }),
       Promise.all(
-        blogPosts.map(async (p) => ({
-          slug: p.slug,
+        projects.map(async (p) => ({
+          slug: p.id,
           title: p.title,
-          ...(await getVisitsCount(`requestPath eq '/blog/${p.slug}'`)),
+          ...(await getVisitsCount(`requestPath eq '/work/${p.id}'`)),
         }))
       ),
     ]);
@@ -123,7 +123,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
         </div>
         <div className="viz-card viz">
           <div className="viz-stat-value">{postRows.reduce((sum, p) => sum + p.pageviews, 0).toLocaleString()}</div>
-          <div className="viz-stat-label">Blog pageviews</div>
+          <div className="viz-stat-label">Case-study views</div>
         </div>
         <div className="viz-card viz">
           <div className="viz-stat-value">{days}d</div>
@@ -141,15 +141,15 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
       </div>
 
       <div className="viz-card viz" style={{ marginTop: 12 }}>
-        <div className="viz-card-title">Blog post pageviews</div>
+        <div className="viz-card-title">Case-study pageviews (/work/…)</div>
         {postRows.length === 0 ? (
-          <p className="viz-empty">No posts yet.</p>
+          <p className="viz-empty">No projects yet.</p>
         ) : (
           <div style={{ overflowX: "auto", marginTop: 10 }}>
             <table className="viz-table">
               <thead>
                 <tr>
-                  <th>Post</th>
+                  <th>Project</th>
                   <th>Pageviews</th>
                 </tr>
               </thead>

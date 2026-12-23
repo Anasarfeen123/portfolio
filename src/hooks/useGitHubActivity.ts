@@ -27,7 +27,11 @@ function summarize(event: GitHubEvent): ActivityItem | null {
   if (event.type === "PushEvent") {
     const commits = (event.payload.commits as { message: string }[] | undefined) ?? [];
     const first = commits[0]?.message?.split("\n")[0];
-    if (!first) return null;
+    // GitHub may leave the commits out of the event; the push still counts.
+    if (!first) {
+      const branch = String(event.payload.ref ?? "").replace("refs/heads/", "");
+      return { id: event.id, kind: "push", repo: event.repo.name, message: branch ? `pushed to ${branch}` : "pushed", url: repoUrl, date: event.created_at };
+    }
     return {
       id: event.id,
       kind: "push",
@@ -52,11 +56,9 @@ function summarize(event: GitHubEvent): ActivityItem | null {
   return null;
 }
 
-/** Recent public activity across all repos, not one — a different shape of
- * data than useGitHubRepo.ts's per-repo stats, but the same plain-fetch,
- * module-level-cache, unauthenticated-public-API style. Filters GitHub's
- * public events feed down to pushes/PRs/new-repos (the interesting ones),
- * skipping stars/forks/watch noise. */
+/** Recent public activity across all repos: pushes, opened pull requests and
+ * new repositories from GitHub's public events feed. Unauthenticated, cached
+ * for the page's lifetime; any failure returns an empty list. */
 export function useGitHubActivity(username: string, limit = 6): { items: ActivityItem[]; loading: boolean } {
   const [state, setState] = useState(() => cache ?? { data: [], loading: true });
 
@@ -75,6 +77,10 @@ export function useGitHubActivity(username: string, limit = 6): { items: Activit
         const items = events
           .map(summarize)
           .filter((item): item is ActivityItem => item !== null)
+          // GitHub doesn't promise newest first.
+          .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+          // Several identical pushes in a row read as one.
+          .filter((item, i, all) => i === 0 || item.repo !== all[i - 1].repo || item.message !== all[i - 1].message)
           .slice(0, limit);
         const result = { data: items, loading: false };
         cache = result;

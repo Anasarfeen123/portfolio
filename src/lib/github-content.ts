@@ -1,7 +1,7 @@
 /**
- * Thin wrapper around GitHub's Contents API, used to read/write blog post
+ * Thin wrapper around GitHub's Contents API, used to read/write the content/*.json
  * files directly from the admin UI. Deliberately plain `fetch` rather than
- * an SDK like Octokit — this is 3 REST calls, and `useGitHubRepo.ts`
+ * an SDK like Octokit — this is 3 REST calls, and `useGitHubActivity.ts`
  * already established the plain-fetch pattern for talking to GitHub here.
  *
  * Auth: GITHUB_CONTENT_TOKEN, a fine-grained PAT scoped to only this repo
@@ -16,7 +16,6 @@ export const OWNER = process.env.GITHUB_CONTENT_OWNER ?? "Anasarfeen123";
 export const REPO = process.env.GITHUB_CONTENT_REPO ?? "portfolio";
 export const BRANCH = process.env.GITHUB_CONTENT_BRANCH ?? "main";
 export const API_BASE = "https://api.github.com";
-const BLOG_DIR = "content/blog";
 
 export function authHeaders(): HeadersInit {
   const token = process.env.GITHUB_CONTENT_TOKEN;
@@ -30,10 +29,6 @@ export function authHeaders(): HeadersInit {
   };
 }
 
-export function blogFilePath(slug: string): string {
-  return `${BLOG_DIR}/${slug}.md`;
-}
-
 type GitHubContentEntry = {
   name: string;
   path: string;
@@ -45,29 +40,6 @@ type GitHubFileResponse = GitHubContentEntry & {
   content: string; // base64, only present when fetching a single file
   encoding: string;
 };
-
-/** Lists the .md files in `dir` directly from GitHub — not the local build —
- * so the admin dashboard reflects a publish immediately instead of waiting
- * on the redeploy it triggers. Returns [] if the directory doesn't exist yet.
- * Shared by the blog and TIL admin dashboards (see listBlogFiles below and
- * til-validation.ts). */
-export async function listMarkdownFiles(dir: string): Promise<{ slug: string; path: string; sha: string }[]> {
-  const res = await fetch(`${API_BASE}/repos/${OWNER}/${REPO}/contents/${dir}?ref=${BRANCH}`, {
-    headers: authHeaders(),
-    cache: "no-store",
-  });
-  if (res.status === 404) return [];
-  if (!res.ok) throw new Error(`GitHub list failed: ${res.status} ${await res.text()}`);
-
-  const entries = (await res.json()) as GitHubContentEntry[];
-  return entries
-    .filter((e) => e.type === "file" && e.name.endsWith(".md"))
-    .map((e) => ({ slug: e.name.replace(/\.md$/, ""), path: e.path, sha: e.sha }));
-}
-
-export async function listBlogFiles(): Promise<{ slug: string; path: string; sha: string }[]> {
-  return listMarkdownFiles(BLOG_DIR);
-}
 
 /** Fetches one file's raw content + sha (sha is required to update/delete it). */
 export async function getFile(path: string): Promise<{ content: string; sha: string } | null> {

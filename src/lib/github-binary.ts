@@ -1,5 +1,5 @@
 /**
- * Writes/replaces binary files (blog images, the resume PDF) via GitHub's
+ * Writes/replaces binary files (project images, the resume PDF) via GitHub's
  * Git Data API — blob -> tree -> commit -> ref. The simple Contents API PUT
  * in github-content.ts (putFile) has a practical ~1MB reliability ceiling
  * for a single base64-in-JSON request (not officially documented, but

@@ -1,65 +1,39 @@
-import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Ubuntu_Sans, Ubuntu_Sans_Mono, VT323 } from "next/font/google";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
-import { ShortcutsOverlay } from "@/components/ShortcutsOverlay";
-import { themeInitScript } from "@/lib/theme";
+import { bootInitScript } from "@/lib/boot";
+import { settingsInitScript } from "@/lib/settings";
 import "./globals.css";
+import "./os.css";
 
-// IBM Plex, not Geist — Geist is the literal default font of create-next-app
-// and every v0/shadcn scaffold, which is exactly the "looks AI-generated"
-// tell this swap is fixing. Plex is a real, deliberately-designed type
-// family (IBM's own, built for technical/engineering contexts) rather than
-// a trendy default, and using one family for both sans and mono is itself
-// a considered choice rather than grabbing an unrelated "pairing" off a list.
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: "variable",
-});
+// Ubuntu Sans is the desktop's interface face and Ubuntu Sans Mono its
+// terminal; VT323 is the boot log and the text console before the desktop.
+const sans = Ubuntu_Sans({ variable: "--font-sans", subsets: ["latin"], weight: "variable" });
+const dos = VT323({ variable: "--font-dos", subsets: ["latin"], weight: "400" });
+const mono = Ubuntu_Sans_Mono({ variable: "--font-mono", subsets: ["latin"], weight: "variable", preload: false });
 
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
+const title = "Anas Arfeen, AI Engineer";
+const description =
+  "Anas Arfeen builds things that make their own decisions: reinforcement-learning agents, LLM tools, computer vision, and full-stack apps real students use.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://anasarfeen.dev"),
-  title: {
-    default: "Anas Arfeen | AI Engineer",
-    template: "%s | Anas Arfeen",
-  },
-  description:
-    "A scroll-driven digital world tracing Anas Arfeen's evolution across AI, systems, research, and developer tooling.",
-  openGraph: {
-    type: "website",
-    siteName: "Anas Arfeen",
-    title: "Anas Arfeen | AI Engineer",
-    description:
-      "AI/ML Co-Lead at Microsoft Innovations Club, VIT Chennai — reinforcement learning, LLM agents, computer vision, and full-stack platforms used by real students.",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Anas Arfeen | AI Engineer",
-    description:
-      "AI/ML Co-Lead at Microsoft Innovations Club, VIT Chennai — reinforcement learning, LLM agents, computer vision, and full-stack platforms used by real students.",
-  },
+  title: { default: title, template: "%s · Anas Arfeen" },
+  description,
+  openGraph: { type: "website", siteName: "Anas Arfeen", title, description },
+  twitter: { card: "summary_large_image", title, description },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: "#1d1d1d" };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="dark" className={`${plexSans.variable} ${plexMono.variable}`}>
-      <head>
-        {/* Runs before hydration so a stored theme preference applies with zero flash on any route. */}
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${sans.variable} ${dos.variable} ${mono.variable}`}>
       <body>
+        {/* Picks the first screen before anything paints (lib/boot.ts). */}
+        <Script id="boot-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: settingsInitScript + bootInitScript }} />
         {children}
-        <ShortcutsOverlay />
         <Analytics />
       </body>
     </html>
