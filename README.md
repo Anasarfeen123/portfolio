@@ -1,6 +1,16 @@
+<div align="center">
+
 # anasarfeen.dev
 
-The personal site of Anas Arfeen, dressed as a small Linux machine. It boots, greets you in a text console, and opens an Ubuntu-style desktop where the portfolio lives in draggable windows. The boot-to-desktop idea comes from [fahru.me](https://fahru.me); the code, wallpapers and copy here are its own. The app icons are from [Yaru](https://github.com/ubuntu/yaru), CC BY-SA 4.0 (`public/icons/LICENSE.txt`). The site is not affiliated with Canonical.
+The personal site of Anas Arfeen, dressed as a small Linux machine.
+
+[![Visit the site](https://img.shields.io/badge/Visit%20the%20site-a84b00?style=for-the-badge)](https://www.anasarfeen.dev)
+
+![The site: an Ubuntu-style desktop with a Projects window open over a purple dune wallpaper](docs/desktop.jpg)
+
+</div>
+
+The site boots, greets you in a text console, and opens an Ubuntu-style desktop where the portfolio lives in draggable windows. The boot-to-desktop idea comes from [fahru.me](https://fahru.me); the code, wallpapers and copy here are its own. The app icons are from [Yaru](https://github.com/ubuntu/yaru), CC BY-SA 4.0 (`public/icons/LICENSE.txt`). The site is not affiliated with Canonical.
 
 ## How it works
 
