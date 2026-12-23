@@ -1,28 +1,18 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { WALLPAPERS, getWallpaper, saveSettings } from "@/lib/settings";
-import { useOs } from "./context";
+import type { MenuAt } from "./context";
 
-/** The menu you get by right-clicking the desktop. */
-export function DeskMenu({ at, busy, onClose, onSearch, onTile, onShowDesktop }: {
-  at: { x: number; y: number };
-  /** Whether any window is showing. */
-  busy: boolean;
-  onClose: () => void;
-  onSearch: () => void;
-  onTile: () => void;
-  onShowDesktop: () => void;
-}) {
-  const os = useOs();
+/** The right-click menu, for the desktop, the dock, title bars and files. */
+export function Menu({ menu, onClose }: { menu: MenuAt; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
 
   // Keep the menu on screen, and give it the keyboard.
   useEffect(() => {
     const el = ref.current!;
     const b = el.getBoundingClientRect();
-    el.style.left = `${Math.max(4, Math.min(at.x, window.innerWidth - b.width - 6))}px`;
-    el.style.top = `${Math.max(4, Math.min(at.y, window.innerHeight - b.height - 6))}px`;
+    el.style.left = `${Math.max(4, Math.min(menu.x, window.innerWidth - b.width - 6))}px`;
+    el.style.top = `${Math.max(4, Math.min(menu.y, window.innerHeight - b.height - 6))}px`;
     el.querySelector<HTMLElement>("button:enabled")?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => !el.contains(e.target as Node) && onClose();
     window.addEventListener("pointerdown", outside, true);
@@ -32,26 +22,14 @@ export function DeskMenu({ at, busy, onClose, onSearch, onTile, onShowDesktop }:
       window.removeEventListener("blur", onClose);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at]);
-
-  const nextWallpaper = () => saveSettings({ wallpaper: WALLPAPERS[(WALLPAPERS.findIndex((w) => w.id === getWallpaper()) + 1) % WALLPAPERS.length].id });
-  const items: ([string, () => void, string?, boolean?] | null)[] = [
-    ["Search", onSearch, "Ctrl K"],
-    ["Open in Terminal", () => os.open("terminal")],
-    null,
-    ["Tile windows", onTile, "Alt T", !busy],
-    ["Show the desktop", onShowDesktop, "Alt D", !busy],
-    null,
-    ["Next background", nextWallpaper],
-    ["Settings", () => os.open("settings")],
-  ];
+  }, [menu]);
 
   return (
     <div
       ref={ref}
       className="deskmenu"
       role="menu"
-      style={{ left: at.x, top: at.y }}
+      style={{ left: menu.x, top: menu.y }}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => {
         if (e.key === "Escape" || e.key === "Tab") return onClose();
@@ -61,20 +39,20 @@ export function DeskMenu({ at, busy, onClose, onSearch, onTile, onShowDesktop }:
         all[(all.indexOf(document.activeElement as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length].focus();
       }}
     >
-      {items.map((item, i) =>
+      {menu.items.map((item, i) =>
         item ? (
           <button
-            key={item[0]}
+            key={item.label}
             type="button"
             role="menuitem"
-            disabled={item[3]}
+            disabled={item.off}
             onClick={() => {
               onClose();
-              item[1]();
+              item.run();
             }}
           >
-            {item[0]}
-            {item[2] && <span>{item[2]}</span>}
+            {item.label}
+            {item.keys && <span>{item.keys}</span>}
           </button>
         ) : (
           <hr key={i} />

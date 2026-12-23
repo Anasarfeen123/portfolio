@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Image as ImageIcon, Mail, Maximize, Moon, Power, RotateCcw, Settings, Volume2, Wifi } from "lucide-react";
+import { BatteryCharging, BatteryMedium, ChevronLeft, ChevronRight, Image as ImageIcon, Lock, Maximize, Moon, Power, RotateCcw, Settings, Sun, SunMoon, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WALLPAPERS, getWallpaper, saveSettings } from "@/lib/settings";
-import { useOs } from "./context";
-import { useWindows } from "./SettingsApp";
+import { useOs, type Notice } from "./context";
+import { NoticeCard } from "./Notices";
+import { useBrightness, useNight, useWindows } from "./SettingsApp";
 
 export type Popup = "system" | "calendar" | null;
 
@@ -13,11 +14,46 @@ const everySecond = (cb: () => void) => {
   return () => window.clearInterval(id);
 };
 /** The current minute, or null on the server, where there is no "now". */
-const useMinute = () => useSyncExternalStore(everySecond, () => Math.floor(Date.now() / 60_000), () => null);
+export const useMinute = () => useSyncExternalStore(everySecond, () => Math.floor(Date.now() / 60_000), () => null);
+
+const onlineChange = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+
+type Battery = EventTarget & { level: number; charging: boolean };
+/** The visitor's own battery, in browsers that tell. */
+function useBattery() {
+  const [now, setNow] = useState<{ level: number; charging: boolean } | null>(null);
+  useEffect(() => {
+    let battery: Battery | undefined;
+    let gone = false;
+    const read = () => battery && setNow({ level: Math.round(battery.level * 100), charging: battery.charging });
+    (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then((b) => {
+      if (gone) return;
+      battery = b;
+      read();
+      b.addEventListener("levelchange", read);
+      b.addEventListener("chargingchange", read);
+    }, () => {});
+    return () => {
+      gone = true;
+      battery?.removeEventListener("levelchange", read);
+      battery?.removeEventListener("chargingchange", read);
+    };
+  }, []);
+  return now;
+}
 
 /** The bar along the top: Activities, clock, and the system menu. */
-export function Panel({ overview, popup, setPopup, onActivities }: { overview: boolean; popup: Popup; setPopup: (p: Popup) => void; onActivities: () => void }) {
+export function Panel({ overview, popup, setPopup, onActivities, notices, onDismiss }: { notices: Notice[]; onDismiss: (id?: number) => void; overview: boolean; popup: Popup; setPopup: (p: Popup) => void; onActivities: () => void }) {
   const ref = useRef<HTMLElement>(null);
+  const online = useSyncExternalStore(onlineChange, () => navigator.onLine, () => true);
+  const battery = useBattery();
 
   useEffect(() => {
     if (!popup) return;
@@ -47,10 +83,14 @@ export function Panel({ overview, popup, setPopup, onActivities }: { overview: b
       <button type="button" className="panel__btn" aria-expanded={overview} title="Overview and search (Ctrl K)" onClick={onActivities}>
         Activities
       </button>
-      <Clock open={popup === "calendar"} onToggle={() => toggle("calendar")} />
+      <Clock open={popup === "calendar"} onToggle={() => toggle("calendar")} notices={notices} onDismiss={onDismiss} />
       <button type="button" className="panel__btn panel__tray" aria-label="System menu" aria-expanded={popup === "system"} onClick={() => toggle("system")}>
-        <Wifi size={16} />
-        <Volume2 size={16} />
+        {online ? <Wifi size={16} /> : <WifiOff size={16} />}
+        {battery && (
+          <span>
+            {battery.charging ? <BatteryCharging size={18} /> : <BatteryMedium size={18} />} {battery.level}%
+          </span>
+        )}
         <Power size={15} />
       </button>
       {popup === "system" && <SystemMenu onDone={() => setPopup(null)} />}
@@ -66,6 +106,8 @@ const fullscreenChange = (cb: () => void) => {
 function SystemMenu({ onDone }: { onDone: () => void }) {
   const os = useOs();
   const dark = useWindows() === "dark";
+  const night = useNight();
+  const brightness = useBrightness();
   const full = useSyncExternalStore(fullscreenChange, () => !!document.fullscreenElement, () => false);
   const run = (fn: () => void) => () => {
     onDone();
@@ -79,6 +121,9 @@ function SystemMenu({ onDone }: { onDone: () => void }) {
           <Settings size={17} />
         </button>
         <span />
+        <button type="button" aria-label="Lock" title="Lock" onClick={run(os.lock)}>
+          <Lock size={16} />
+        </button>
         <button type="button" aria-label="Restart" title="Restart" onClick={run(os.reboot)}>
           <RotateCcw size={16} />
         </button>
@@ -86,9 +131,16 @@ function SystemMenu({ onDone }: { onDone: () => void }) {
           <Power size={16} />
         </button>
       </div>
+      <label className="sys__slide">
+        <Sun size={17} />
+        <input type="range" aria-label="Brightness" min={40} max={100} value={brightness} onChange={(e) => saveSettings({ brightness: Number(e.target.value) })} />
+      </label>
       <div className="sys__tiles">
         <button type="button" aria-pressed={dark} onClick={() => saveSettings({ windows: dark ? "light" : "dark" })}>
           <Moon size={17} /> Dark Style
+        </button>
+        <button type="button" aria-pressed={night} onClick={() => saveSettings({ night: !night })}>
+          <SunMoon size={17} /> Night Light
         </button>
         <button type="button" onClick={next}>
           <ImageIcon size={17} /> Background
@@ -99,15 +151,12 @@ function SystemMenu({ onDone }: { onDone: () => void }) {
             <Maximize size={17} /> Full Screen
           </button>
         )}
-        <button type="button" onClick={run(() => os.open("contact"))}>
-          <Mail size={17} /> Contact me
-        </button>
       </div>
     </div>
   );
 }
 
-function Clock({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+function Clock({ open, onToggle, notices, onDismiss }: { open: boolean; onToggle: () => void; notices: Notice[]; onDismiss: (id?: number) => void }) {
   const minute = useMinute();
   if (minute === null) return <span className="panel__clock" />;
   const now = new Date(minute * 60_000);
@@ -116,15 +165,32 @@ function Clock({ open, onToggle }: { open: boolean; onToggle: () => void }) {
     <>
       <button type="button" className="panel__btn panel__clock" aria-expanded={open} aria-label={`${time()}, open calendar`} onClick={onToggle}>
         <span className="panel__day">{now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span> {time()}
+        {notices.length > 0 && <i title="You have notifications" />}
       </button>
       {open && (
         <div className="calendar">
+          <section aria-label="Notifications">
+            {notices.length ? (
+              <>
+                {notices.map((n) => (
+                  <NoticeCard key={n.id} notice={n} onClose={() => onDismiss(n.id)} />
+                ))}
+                <button type="button" onClick={() => onDismiss()}>
+                  Clear all
+                </button>
+              </>
+            ) : (
+              <p>No notifications</p>
+            )}
+          </section>
+          <div>
           <p>
             <b>{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</b>
             <br />
             It&apos;s {time("Asia/Kolkata")} in Chennai, where I am.
           </p>
           <Month today={now} />
+          </div>
         </div>
       )}
     </>

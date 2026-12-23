@@ -1,24 +1,57 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { WALLPAPERS, getWallpaper, getWindows, saveSettings, subscribeSettings } from "@/lib/settings";
+import { Info, Keyboard, Monitor, Palette, type LucideIcon } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { projects } from "@/data/portfolio";
+import { WALLPAPERS, getBrightness, getNight, getWallpaper, getWindows, saveSettings, subscribeSettings } from "@/lib/settings";
+import { useOs } from "./context";
+import { AppIcon } from "./icons";
 
 export const useWindows = () => useSyncExternalStore(subscribeSettings, getWindows, () => "light" as const);
+export const useBrightness = () => useSyncExternalStore(subscribeSettings, getBrightness, () => 100);
+export const useNight = () => useSyncExternalStore(subscribeSettings, getNight, () => false);
 
 const KEYS: [string[], string][] = [
   [["Ctrl", "K"], "Open the overview and search"],
-  [["Alt", "`"], "Switch to the next window"],
+  [["Alt", "`"], "Switch windows: hold Alt, tap ` to move along"],
   [["Alt", "M"], "Maximise, or restore"],
   [["Alt", "Q"], "Close the window"],
   [["Alt", "T"], "Tile all windows"],
   [["Alt", "D"], "Show the desktop"],
+  [["Alt", "L"], "Lock the screen"],
+];
+
+const PAGES: [string, LucideIcon, () => React.ReactNode][] = [
+  ["Appearance", Palette, Appearance],
+  ["Display", Monitor, Display],
+  ["Keyboard", Keyboard, Keys],
+  ["About", Info, About],
 ];
 
 export function SettingsApp() {
+  const [page, setPage] = useState("Appearance");
+  const Page = PAGES.find(([name]) => name === page)![2];
+  return (
+    <div className="prefs">
+      <nav className="fm__side" aria-label="Settings">
+        {PAGES.map(([name, Icon]) => (
+          <button key={name} type="button" aria-current={page === name ? "page" : undefined} onClick={() => setPage(name)}>
+            <Icon size={16} /> {name}
+          </button>
+        ))}
+      </nav>
+      <div className="prefs__page" key={page}>
+        <Page />
+      </div>
+    </div>
+  );
+}
+
+function Appearance() {
   const windows = useWindows();
   const wallpaper = useSyncExternalStore(subscribeSettings, getWallpaper, () => "rover" as const);
   return (
-    <div className="doc prefs">
+    <>
       <h3 id="pref-windows">Style</h3>
       <div className="prefs__row" role="group" aria-labelledby="pref-windows">
         {(["light", "dark"] as const).map((w) => (
@@ -37,22 +70,80 @@ export function SettingsApp() {
           </button>
         ))}
       </div>
-      <div className="prefs__keys">
-      <h3>Keyboard</h3>
-      <dl>
+    </>
+  );
+}
+
+function Display() {
+  const brightness = useBrightness();
+  const night = useNight();
+  return (
+    <>
+      <h3>Display</h3>
+      <div className="rows">
+        <label>
+          Brightness
+          <input type="range" min={40} max={100} value={brightness} onChange={(e) => saveSettings({ brightness: Number(e.target.value) })} />
+        </label>
+        <label>
+          <span>
+            Night Light
+            <small>Warmer colours, easier on the eyes in the dark</small>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={night} onChange={(e) => saveSettings({ night: e.target.checked })} />
+        </label>
+      </div>
+    </>
+  );
+}
+
+function Keys() {
+  return (
+    <>
+      <h3>Keyboard shortcuts</h3>
+      <dl className="rows">
         {KEYS.map(([keys, what]) => (
           <div key={what}>
-            <dt>
+            <dt>{what}</dt>
+            <dd>
               {keys.map((k) => (
                 <kbd key={k}>{k}</kbd>
               ))}
-            </dt>
-            <dd>{what}</dd>
+            </dd>
           </div>
         ))}
       </dl>
       <p>Drag a window to the left or right edge for half the screen, or to the top to fill it.</p>
+    </>
+  );
+}
+
+function About() {
+  const { info, open } = useOs();
+  const facts: [string, string][] = [
+    ["Device name", "anasarfeen.dev"],
+    ["Operating system", "A website dressed as Linux"],
+    ["Kernel", `Next.js${info.build ? `, build ${info.build}` : ""}`],
+    ["Processor", `Yours, ${navigator.hardwareConcurrency ?? "?"} threads`],
+    ["Screen", `${window.innerWidth} × ${window.innerHeight}`],
+    ["Installed projects", String(projects.length)],
+  ];
+  return (
+    <>
+      <div className="prefs__about">
+        <AppIcon id="site" size={84} />
       </div>
-    </div>
+      <dl className="rows">
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <button type="button" className="btn" onClick={() => open("site")}>
+        How this site was made
+      </button>
+    </>
   );
 }

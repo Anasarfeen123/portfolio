@@ -1,18 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { findDemo } from "@/data/demos";
 import { profile, projects } from "@/data/portfolio";
 import { getPhase, setPhase, subscribePhase, type Phase } from "@/lib/boot";
 import { appIds, apps } from "./apps";
-import { DeskMenu } from "./DeskMenu";
-import { OsContext, type AppId, type Os, type SiteInfo } from "./context";
+import { OsContext, RunningContext, type AppId, type MenuAt, type Notice, type Os, type SiteInfo } from "./context";
 import { Log, bootLines, shutdownLines } from "./Log";
 import { workArea } from "./area";
+import { DeskIcon } from "./DeskIcon";
 import { Dock } from "./Dock";
 import { AppIcon } from "./icons";
+import { LockScreen } from "./LockScreen";
+import { Menu } from "./Menu";
+import { Toast } from "./Notices";
 import { Overview } from "./Overview";
 import { Panel, type Popup } from "./Panel";
+import { WALLPAPERS, getWallpaper, saveSettings } from "@/lib/settings";
 import { Terminal } from "./Terminal";
 import { Wallpaper } from "./Wallpaper";
 import { Window, type Win } from "./Window";
@@ -87,6 +91,18 @@ function layOut(wins: Win[]): Partial<Record<AppId, Preview>> {
   return out;
 }
 
+/** A window on its way into the dock: how far away its icon is. */
+function minimised(w: Win): Win {
+  if (w.min) return w;
+  const from = document.querySelector(`.win[data-app="${w.app}"]`)?.getBoundingClientRect();
+  const icon = document.querySelector(`[data-dock="${w.app}"]`)?.getBoundingClientRect();
+  // No dock on phones: drop off the bottom instead.
+  const to = icon?.width ? { x: icon.left + 12, y: icon.top + 12 } : { x: window.innerWidth / 2, y: window.innerHeight };
+  return { ...w, min: true, to: from && { x: to.x - from.left, y: to.y - from.top } };
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
 /** Shortcuts on the desktop itself; phones show every app there instead. */
 const SHORTCUTS: AppId[] = ["projects", "browser", "resume", "about"];
 
@@ -99,7 +115,14 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
   const phase = useSyncExternalStore<Phase | "server">(subscribePhase, getPhase, () => "server");
   const [wins, setWins] = useState<Win[]>(() => (initial ? openWin([], initial.app, initial.arg) : []));
   const [popup, setPopup] = useState<Popup>(null);
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const [menuAt, setMenuAt] = useState<MenuAt | null>(null);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [toast, setToast] = useState<Notice | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [band, setBand] = useState<Box | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [switcher, setSwitcher] = useState<{ list: AppId[]; at: number } | null>(null);
+  const noticeId = useRef(0);
   const [overview, setOverview] = useState<{ apps: boolean; at: Partial<Record<AppId, Preview>> } | null>(null);
   const [searching, setSearching] = useState(false);
   const top = topOf(wins);
@@ -115,13 +138,38 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
     if (!keepUrl && window.location.pathname !== path) window.history.replaceState(null, "", path);
   }, [path, keepUrl]);
 
+  const notify = useCallback<Os["notify"]>((app, title, body, opens) => {
+    const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const n = { id: ++noticeId.current, app, title, body, time, opens };
+    setNotices((list) => [n, ...list].slice(0, 5));
+    setToast(n);
+  }, []);
+  /** One notification, or all of them. */
+  const dismiss = useCallback((id?: number) => {
+    setNotices((list) => (id === undefined ? [] : list.filter((n) => n.id !== id)));
+    setToast(null);
+  }, []);
+  const hideToast = useCallback(() => setToast(null), []);
+  const unlock = useCallback(() => setLocked(false), []);
+
   const os = useMemo<Os>(
     () => ({
       info,
       open: (app, arg) => setWins((w) => openWin(w, app, arg)),
       close: (app) => setWins((w) => w.filter((x) => x.app !== app)),
+      menu: (e, items) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenuAt({ x: e.clientX, y: e.clientY, items });
+      },
+      notify,
+      lock: () => {
+        setPopup(null);
+        setLocked(true);
+      },
       startDesktop: () => {
         setPhase("desktop");
+        window.setTimeout(() => notify("site", "Welcome to my desktop", "Everything opens. Start with my projects: the ones with a green badge run right here.", "projects"), 1500);
         // The first thing a visitor sees should say whose desktop this is.
         if (!window.matchMedia("(max-width: 720px)").matches) setWins((w) => (w.length ? w : openWin(w, "about")));
       },
@@ -134,9 +182,10 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
         setPhase("off");
       },
     }),
-    [info],
+    [info, notify],
   );
 
+  const minimise = (app: AppId) => setWins((w) => w.map((x) => (x.app === app ? minimised(x) : x)));
   const patch = (app: AppId, p: Partial<Win>) => setWins((w) => w.map((x) => (x.app === app ? { ...x, ...p } : x)));
   const closeOverview = useCallback(() => {
     setOverview(null);
@@ -163,7 +212,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
   }, [overview, closeOverview]);
 
   const tileAll = useCallback(() => setWins((w) => (w.some((x) => !x.min) ? tile(w) : w)), []);
-  const showDesktop = useCallback(() => setWins((w) => w.map((x) => ({ ...x, min: true }))), []);
+  const showDesktop = useCallback(() => setWins((w) => w.map(minimised)), []);
 
   // Keys that belong to the desktop rather than to a window. `code`, not
   // `key`: with Alt held, many keyboard layouts produce another character.
@@ -176,28 +225,76 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
       };
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyK") return act(() => (overview ? closeOverview() : openOverview(false)));
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.code === "KeyL") return act(os.lock);
       if (e.code === "KeyT") return act(tileAll);
       if (e.code === "KeyD") return act(showDesktop);
       if (e.code === "Backquote")
-        return act(() =>
-          setWins((w) => {
-            const back = [...w].sort((a, b) => a.z - b.z)[0];
-            return back ? openWin(w, back.app) : w;
-          }),
-        );
+        return act(() => {
+          const list = switcher?.list ?? [...wins].sort((a, b) => b.z - a.z).map((w) => w.app);
+          if (list.length) setSwitcher({ list, at: ((switcher?.at ?? 0) + 1) % list.length });
+        });
       if (e.code === "KeyM") return act(() => setWins((w) => w.map((x) => (x === topOf(w) ? { ...x, max: !x.max } : x))));
       if (e.code === "KeyQ") return act(() => setWins((w) => w.filter((x) => x !== topOf(w))));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tileAll, showDesktop, overview, openOverview, closeOverview]);
+  }, [tileAll, showDesktop, overview, openOverview, closeOverview, os, switcher, wins]);
 
+  // Letting go of Alt goes to the window picked in the switcher.
+  useEffect(() => {
+    if (!switcher) return;
+    const cancel = () => setSwitcher(null);
+    const up = (e: KeyboardEvent) => {
+      if (e.key !== "Alt") return;
+      e.preventDefault();
+      cancel();
+      os.open(switcher.list[switcher.at]);
+    };
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", cancel);
+    };
+  }, [switcher, os]);
+
+  /** Dragging across the empty desktop draws a box that selects icons. */
+  const startBand = (e: React.PointerEvent) => {
+    if (e.button !== 0 || e.pointerType !== "mouse" || (e.target as HTMLElement).closest(".win, .panel, .dock, .over, .icons button, .deskmenu, .toast, .lock")) return;
+    const { clientX: x0, clientY: y0 } = e;
+    setPicked([]);
+    const move = (m: PointerEvent) => {
+      const b = { x: Math.min(x0, m.clientX), y: Math.min(y0, m.clientY), w: Math.abs(m.clientX - x0), h: Math.abs(m.clientY - y0) };
+      if (Math.max(b.w, b.h) < 5) return;
+      setBand(b);
+      setPicked(
+        [...document.querySelectorAll<HTMLElement>(".icons button")]
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width && r.left < b.x + b.w && r.right > b.x && r.top < b.y + b.h && r.bottom > b.y;
+          })
+          .map((el) => el.dataset.icon!),
+      );
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      setBand(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  };
+
+  const running = useMemo(() => wins.map((w) => ({ app: w.app, title: titleOf(w), z: w.z, min: w.min })), [wins]);
   const toConsole = useCallback(() => setPhase("tty"), []);
   const powerOn = useCallback(() => setPhase("boot"), []);
   const lines = useMemo(() => bootLines(info.build), [info.build]);
 
   return (
     <OsContext.Provider value={os}>
+      <RunningContext.Provider value={running}>
       {(phase === "server" || phase === "boot") && <Log lines={lines} action="continue" active={phase === "boot"} onContinue={toConsole} />}
       {phase === "off" && <Log lines={shutdownLines} action="power back on" active onContinue={powerOn} />}
       {phase === "tty" && <Terminal tty />}
@@ -205,26 +302,33 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
       <div
         className="desk"
         data-view={overview ? (overview.apps || searching ? "apps" : "windows") : undefined}
+        onPointerDown={startBand}
         onContextMenu={(e) => {
           // Inside windows the browser's own menu is more useful.
-          if ((e.target as HTMLElement).closest(".win, .panel, .dock, .over")) return;
-          e.preventDefault();
-          setMenuAt({ x: e.clientX, y: e.clientY });
+          if ((e.target as HTMLElement).closest(".win, .panel, .dock, .over, .lock")) return;
+          const idle = !wins.some((w) => !w.min);
+          os.menu(e, [
+            { label: "Search", keys: "Ctrl K", run: () => openOverview(false) },
+            { label: "Open in Terminal", run: () => os.open("terminal") },
+            null,
+            { label: "Tile windows", keys: "Alt T", run: tileAll, off: idle },
+            { label: "Show the desktop", keys: "Alt D", run: showDesktop, off: idle },
+            null,
+            { label: "Next background", run: () => saveSettings({ wallpaper: WALLPAPERS[(WALLPAPERS.findIndex((w) => w.id === getWallpaper()) + 1) % WALLPAPERS.length].id }) },
+            { label: "Settings", run: () => os.open("settings") },
+          ]);
         }}
       >
         <h1 className="sr-only">
           {profile.name}, {profile.role}
         </h1>
         <Wallpaper />
-        <Panel overview={!!overview} popup={popup} setPopup={setPopup} onActivities={() => (overview ? closeOverview() : openOverview(false))} />
+        <Panel notices={notices} onDismiss={dismiss} overview={!!overview} popup={popup} setPopup={setPopup} onActivities={() => (overview ? closeOverview() : openOverview(false))} />
         <main>
           <ul className="icons">
             {appIds.map((id) => (
               <li key={id} data-shortcut={SHORTCUTS.includes(id) || undefined}>
-                <button type="button" onClick={() => os.open(id)}>
-                  <AppIcon id={id} size={64} />
-                  <span>{apps[id].title}</span>
-                </button>
+                <DeskIcon id={id} picked={picked.includes(id)} />
               </li>
             ))}
           </ul>
@@ -247,6 +351,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
                   if (w !== top) os.open(w.app);
                 }}
                 onChange={(p) => patch(w.app, p)}
+                onMinimise={() => minimise(w.app)}
                 onClose={() => os.close(w.app)}
               >
                 <View arg={w.arg} />
@@ -262,12 +367,27 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
           onPick={(app) => {
             const running = !overview && app === top?.app;
             closeOverview();
-            if (running) patch(app, { min: true });
+            if (running) minimise(app);
             else os.open(app);
           }}
         />
-        {menuAt && <DeskMenu at={menuAt} onClose={() => setMenuAt(null)} onSearch={() => openOverview(false)} onTile={tileAll} onShowDesktop={showDesktop} busy={wins.some((w) => !w.min)} />}
+        {band && <div className="band" style={{ left: band.x, top: band.y, width: band.w, height: band.h }} />}
+        {toast && popup !== "calendar" && <Toast key={toast.id} notice={toast} onHide={hideToast} onClose={() => dismiss(toast.id)} />}
+        {switcher && (
+          <ul className="switcher" aria-label="Windows">
+            {switcher.list.map((id, i) => (
+              <li key={id} aria-current={i === switcher.at ? "true" : undefined}>
+                <AppIcon id={id} size={72} />
+                <span>{running.find((w) => w.app === id)?.title}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {menuAt && <Menu menu={menuAt} onClose={() => setMenuAt(null)} />}
+        {locked && <LockScreen onUnlock={unlock} />}
+        <div className="shade" aria-hidden="true" />
       </div>
+      </RunningContext.Provider>
     </OsContext.Provider>
   );
 }

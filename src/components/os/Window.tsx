@@ -4,12 +4,13 @@ import { Minus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apps } from "./apps";
 import { BAR, DOCK, isSmall, workArea } from "./area";
-import type { AppId } from "./context";
+import { useOs, type AppId } from "./context";
 import { AppIcon } from "./icons";
 
 export type Rect = { x: number; y: number; w: number; h: number };
-/** `back` is the size to return to when a snapped window is pulled free. */
-export type Win = { app: AppId; arg?: string; z: number; slot: number; rect?: Rect; back?: Rect; max?: boolean; min?: boolean };
+/** `back` is the size to return to when a snapped window is pulled free; `to`
+ * is how far its dock icon is, for shrinking into it. */
+export type Win = { app: AppId; arg?: string; z: number; slot: number; rect?: Rect; back?: Rect; max?: boolean; min?: boolean; to?: { x: number; y: number } };
 
 const EDGES = ["n", "e", "s", "w", "ne", "nw", "se", "sw"] as const;
 type Zone = "left" | "right" | "top";
@@ -23,7 +24,7 @@ const zoneRect = (z: Zone): Rect => {
  * it can be rendered on the server; after that it keeps an explicit rect.
  * Dragged to a side it takes that half, dragged to the top it fills the
  * screen. On small screens CSS makes every window fill the space anyway. */
-export function Window({ win, active, title, preview, onFocus, onChange, onClose, children }: {
+export function Window({ win, active, title, preview, onFocus, onChange, onMinimise, onClose, children }: {
   win: Win;
   active: boolean;
   title: string;
@@ -31,9 +32,11 @@ export function Window({ win, active, title, preview, onFocus, onChange, onClose
   preview?: { x: number; y: number; k: number };
   onFocus: () => void;
   onChange: (patch: Partial<Win>) => void;
+  onMinimise: () => void;
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const os = useOs();
   const ref = useRef<HTMLElement>(null);
   const [zone, setZone] = useState<Zone | null>(null);
   const [w, h] = apps[win.app].size;
@@ -122,6 +125,8 @@ export function Window({ win, active, title, preview, onFocus, onChange, onClose
     ? { left: `min(${win.rect.x}px, 100vw - 120px)`, top: `min(${win.rect.y}px, 100dvh - 44px)`, width: win.rect.w, height: win.rect.h, zIndex: win.z }
     : ({ "--w": `${w}px`, "--h": `${h}px`, "--slot": win.slot, zIndex: win.z } as React.CSSProperties);
   if (preview) style.transform = `translate(${preview.x}px, ${preview.y}px) scale(${preview.k})`;
+  else if (win.min && win.to) style.transform = `translate(${win.to.x}px, ${win.to.y}px) scale(0.06)`;
+  const snap = (z: Zone) => onChange({ max: false, rect: zoneRect(z), back: win.back ?? bounds() });
   const ghost = zone && zoneRect(zone);
 
   return (
@@ -134,7 +139,7 @@ export function Window({ win, active, title, preview, onFocus, onChange, onClose
         role="dialog"
         aria-label={title}
         tabIndex={-1}
-        hidden={win.min}
+        data-min={win.min || undefined}
         data-app={win.app}
         data-active={active || undefined}
         data-max={win.max || undefined}
@@ -143,10 +148,23 @@ export function Window({ win, active, title, preview, onFocus, onChange, onClose
         onPointerDownCapture={preview ? undefined : onFocus}
         onFocusCapture={active || preview ? undefined : onFocus}
       >
-        <header className="win__bar" onPointerDown={drag} onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && onChange({ max: !win.max })}>
+        <header
+          className="win__bar"
+          onContextMenu={(e) =>
+            os.menu(e, [
+              { label: "Minimise", run: onMinimise },
+              { label: win.max ? "Restore" : "Maximise", keys: "Alt M", run: () => onChange({ max: !win.max }) },
+              null,
+              { label: "Left half", run: () => snap("left") },
+              { label: "Right half", run: () => snap("right") },
+              null,
+              { label: "Close", keys: "Alt Q", run: onClose },
+            ])
+          }
+          onPointerDown={drag} onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && onChange({ max: !win.max })}>
           <h2>{title}</h2>
           <div>
-            <button type="button" aria-label={`Minimise ${title}`} onClick={() => onChange({ min: true })}>
+            <button type="button" aria-label={`Minimise ${title}`} onClick={onMinimise}>
               <Minus size={14} />
             </button>
             <button type="button" className="win__max" aria-label={`${win.max ? "Restore" : "Maximise"} ${title}`} onClick={() => onChange({ max: !win.max })}>

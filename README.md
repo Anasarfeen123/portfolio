@@ -6,7 +6,7 @@ The personal site of Anas Arfeen, dressed as a small Linux machine. It boots, gr
 
 1. **Boot log**, once per browser tab and only on `/`. Skipped for reduced motion and for links to any other page.
 2. **Console** with a typed greeting and a working shell. Enter on an empty line (or the button) starts the desktop.
-3. **Desktop**: a dock, a top bar with a calendar and system menu, an Activities overview with search (Ctrl K), a right-click menu, and windows that drag, resize, snap to the edges and tile. The first start opens About Me. On small screens every window fills the screen. The other shortcuts are listed in Settings.
+3. **Desktop**: a dock, a top bar with a calendar and system menu, an Activities overview with search (Ctrl K), right-click menus, notifications, a lock screen, brightness and Night Light, and windows that drag, resize, snap to the edges, tile and shrink into the dock. Battery and connection in the top bar are the visitor's own. The first start opens About Me. On small screens every window fills the screen. The other shortcuts are listed in Settings.
 4. **Shut down** and **Reboot**, from the menu or the shell.
 
 The current screen is a `data-phase` attribute on `<html>` (`src/lib/boot.ts`), set by an inline script before first paint. The desktop is always server-rendered underneath.
@@ -50,8 +50,10 @@ src/components/os/
   Shell.tsx               screens, window list, address syncing
   Log.tsx                 boot and shutdown logs (edit the jokes here)
   Terminal.tsx, games.tsx the shell and its games
-  Panel.tsx, Dock.tsx, Overview.tsx, DeskMenu.tsx, Window.tsx
+  Panel.tsx, Dock.tsx, Overview.tsx, Window.tsx
+  Menu.tsx, Notices.tsx, LockScreen.tsx, DeskIcon.tsx
   Wallpaper.tsx, Warehouse.tsx
+  *App.tsx                the larger apps, one per file
   apps.tsx, *App.tsx      every app; add one to the `apps` registry and an icon to public/icons/
 src/data/                 portfolio.ts (content loader), media.ts (photos), changelog.ts, build-info.ts
 ```
@@ -95,3 +97,7 @@ Until those are set, `/admin` (and, separately, `/admin/analytics`) fails closed
 ## License
 
 No license file yet — treat as all-rights-reserved until one is added.
+
+### Private source code
+
+A project whose repository isn't public gets `"trashed": true` in `content/projects.json`. Its page then points to the Trash instead of a link that would 404.

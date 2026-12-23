@@ -1,6 +1,6 @@
-The icons in this folder are from the Yaru icon theme, by the Ubuntu community:
+The icons in this folder and in files/ are from the Yaru icon theme, by the Ubuntu community:
 https://github.com/ubuntu/yaru
 
 They are licensed under Creative Commons Attribution-ShareAlike 4.0
 (https://creativecommons.org/licenses/by-sa/4.0/). The files were renamed after
-the apps they stand for; the pictures are unchanged.
+the apps and file types they stand for; the pictures are unchanged.

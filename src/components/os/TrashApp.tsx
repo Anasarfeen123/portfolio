@@ -2,7 +2,7 @@
 
 import { projects } from "@/data/portfolio";
 import { useOs } from "./context";
-import { AppIcon } from "./icons";
+import { FolderIcon } from "./ProjectsApp";
 
 /** Where the source of projects with private repositories "went". */
 export function TrashApp() {
@@ -10,7 +10,7 @@ export function TrashApp() {
   return (
     <div className="trash">
       <p>The source code for these isn&apos;t public. The projects are fine: open one to read about it.</p>
-      <ul className="files__grid">
+      <ul className="fm__grid">
         {projects.filter((p) => p.trashed).map((p) => (
           <li key={p.id}>
             <a
@@ -21,9 +21,7 @@ export function TrashApp() {
                 open("projects", p.id);
               }}
             >
-              <span className="files__blank">
-                <AppIcon id="folder" size={84} />
-              </span>
+              <FolderIcon />
               <b>{p.title.split(" – ")[0]} source</b>
             </a>
           </li>

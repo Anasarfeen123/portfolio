@@ -1,14 +1,17 @@
 "use client";
 
-import { Copy, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, Grid2x2, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { demos } from "@/data/demos";
 import { photos } from "@/data/media";
 import { experience, journey, profile, projects, skillClusters } from "@/data/portfolio";
 import { useGitHubActivity } from "@/hooks/useGitHubActivity";
 import { BrowserApp } from "./BrowserApp";
+import { CalculatorApp } from "./CalculatorApp";
 import { useOs, type AppId } from "./context";
 import { Ext, ProjectsApp } from "./ProjectsApp";
+import { EditorApp } from "./EditorApp";
+import { MonitorApp } from "./MonitorApp";
 import { SettingsApp } from "./SettingsApp";
 import { TrashApp } from "./TrashApp";
 import { Terminal } from "./Terminal";
@@ -107,10 +110,11 @@ function Resume() {
   return (
     <div className="pdf">
       <div className="pdf__bar">
-        <Ext href={profile.resume}>Open in a tab</Ext>
+        <b>Anas_Arfeen_Resume.pdf</b>
         <a className="btn" href={profile.resume} download="Anas_Arfeen_Resume.pdf">
-          Download PDF
+          <Download size={14} /> Download
         </a>
+        <Ext href={profile.resume}>Open in a tab</Ext>
       </div>
       <iframe src={`${profile.resume}#toolbar=0`} title={`${profile.name}, résumé`} />
     </div>
@@ -124,15 +128,35 @@ function Photos({ arg }: { arg?: string }) {
   if (photo) {
     const go = (d: number) => open("photos", String((i + d + photos.length) % photos.length));
     return (
-      <figure className="viewer">
+      <figure
+        className="viewer"
+        tabIndex={-1}
+        ref={(el) => {
+          if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") go(-1);
+          if (e.key === "ArrowRight") go(1);
+          if (e.key === "Escape") open("photos", "");
+        }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.src} alt={photo.alt} />
-        <figcaption>{photo.caption}</figcaption>
-        <div className="viewer__nav">
-          <button type="button" className="btn" onClick={() => go(-1)}>Previous</button>
-          <button type="button" className="btn" onClick={() => open("photos", "")}>All photos</button>
-          <button type="button" className="btn" onClick={() => go(1)}>Next</button>
-        </div>
+        <img key={photo.src} src={photo.src} alt={photo.alt} />
+        <button type="button" aria-label="Previous photo" onClick={() => go(-1)}>
+          <ChevronLeft size={22} />
+        </button>
+        <button type="button" aria-label="Next photo" onClick={() => go(1)}>
+          <ChevronRight size={22} />
+        </button>
+        <figcaption>
+          <button type="button" aria-label="All photos" title="All photos" onClick={() => open("photos", "")}>
+            <Grid2x2 size={17} />
+          </button>
+          <span>{photo.caption}</span>
+          <span>
+            {i + 1} of {photos.length}
+          </span>
+        </figcaption>
       </figure>
     );
   }
@@ -152,6 +176,7 @@ function Photos({ arg }: { arg?: string }) {
 }
 
 function Contact() {
+  const { notify } = useOs();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -169,6 +194,7 @@ function Contact() {
       });
       if (!res.ok) throw new Error();
       setStatus("sent");
+      notify("contact", "Message sent", "I'll reply to the address you gave.");
       setEmail("");
       setMessage("");
     } catch {
@@ -177,63 +203,52 @@ function Contact() {
   };
 
   return (
-    <div className="doc reach">
-      <div>
-      <h2>Say hello</h2>
-      <dl>
-        <div>
-          <dt>Email</dt>
-          <dd>
-            <a href={`mailto:${profile.email}`}>{profile.email}</a>
-            <button
-              type="button"
-              className="btn btn--quiet"
-              onClick={() =>
-                navigator.clipboard.writeText(profile.email).then(
-                  () => {
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 2000);
-                  },
-                  () => {},
-                )
-              }
-            >
-              <Copy size={14} /> {copied ? "Copied" : "Copy"}
-            </button>
-          </dd>
-        </div>
-        <div>
-          <dt>GitHub</dt>
-          <dd><a href={profile.github} target="_blank" rel="noreferrer">{profile.handle}</a></dd>
-        </div>
-        <div>
-          <dt>LinkedIn</dt>
-          <dd><a href={profile.linkedin} target="_blank" rel="noreferrer">{profile.name}</a></dd>
-        </div>
-      </dl>
-      </div>
-      <form className="form" onSubmit={submit}>
-        <label>
-          Your email
-          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          Message
-          <textarea required rows={5} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} />
-        </label>
+    <form className="mail" onSubmit={submit}>
+      <div className="mail__bar">
         <button type="submit" className="btn btn--solid" disabled={status === "sending"}>
-          {status === "sending" ? "Sending" : "Send message"}
+          <Send size={14} /> {status === "sending" ? "Sending" : "Send"}
         </button>
-        <p role="status">
+        <span role="status">
           {status === "sent" && "Sent. I'll reply to the address you gave."}
           {status === "error" && (
             <>
               That didn&apos;t send. Please write to <a href={`mailto:${profile.email}`}>{profile.email}</a> instead.
             </>
           )}
-        </p>
-      </form>
-    </div>
+        </span>
+      </div>
+      <div className="mail__line">
+        <span>To</span>
+        <a href={`mailto:${profile.email}`}>
+          {profile.name} &lt;{profile.email}&gt;
+        </a>
+        <button
+          type="button"
+          className="btn btn--quiet"
+          onClick={() =>
+            navigator.clipboard.writeText(profile.email).then(
+              () => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              },
+              () => {},
+            )
+          }
+        >
+          <Copy size={14} /> {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <label className="mail__line">
+        <span>From</span>
+        <input type="email" required autoComplete="email" placeholder="Your email address" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <textarea required maxLength={5000} aria-label="Message" placeholder="Write your message" value={message} onChange={(e) => setMessage(e.target.value)} />
+      <div className="mail__foot">
+        Or find me on
+        <a href={profile.github} target="_blank" rel="noreferrer">GitHub</a>
+        <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+      </div>
+    </form>
   );
 }
 
@@ -503,12 +518,15 @@ export const apps: Record<AppId, AppDef> = {
   experience: { title: "Experience", size: [720, 620], View: Experience },
   resume: { title: "Résumé", size: [800, 680], View: Resume },
   photos: { title: "Photos", size: [860, 620], View: Photos },
-  contact: { title: "Contact", size: [820, 450], View: Contact },
+  contact: { title: "Contact", size: [680, 500], View: Contact },
   terminal: { title: "Terminal", size: [780, 500], View: ({ arg }) => <Terminal key={arg ?? ""} start={arg} /> },
   assistant: { title: "Ask AI", size: [520, 580], View: Assistant },
   games: { title: "Games", size: [760, 640], View: Games },
   activity: { title: "GitHub Activity", size: [860, 520], View: GitHubActivity },
-  settings: { title: "Settings", size: [620, 660], View: SettingsApp },
+  editor: { title: "Text Editor", size: [720, 520], View: EditorApp },
+  calculator: { title: "Calculator", size: [360, 560], View: CalculatorApp },
+  monitor: { title: "System Monitor", size: [680, 560], View: MonitorApp },
+  settings: { title: "Settings", size: [800, 540], View: SettingsApp },
   trash: { title: "Trash", size: [660, 380], View: TrashApp },
   site: { title: "About Site", size: [700, 620], path: "/changelog", View: AboutSite },
   error: { title: "404", size: [500, 270], View: NotFound },
