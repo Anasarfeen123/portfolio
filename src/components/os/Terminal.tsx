@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { media } from "@/data/media";
 import { demos, findDemo } from "@/data/demos";
-import { experience, profile, projects, skillClusters } from "@/data/portfolio";
+import { experience, profile, projects } from "@/data/portfolio";
 import { imageToAscii } from "@/lib/ascii";
 import { useOs } from "./context";
+import { HOME, find, names, put, remove, resolve, show, tree } from "./files";
 import { GuessGame, InvadersGame, PongGame, SnakeGame } from "./games";
 
 type Kind = "in" | "out" | "err" | "note" | "art";
-type Entry = { kind: Kind; text: string };
+/** `cwd` is for "in" lines; `list` is a folder listing, coloured like ls. */
+type Entry = { kind: Kind; text: string; cwd?: string; list?: { name: string; dir: boolean }[] };
 
 const GAMES = { snake: SnakeGame, pong: PongGame, invaders: InvadersGame, guess: GuessGame };
 type Game = keyof typeof GAMES;
@@ -28,13 +30,6 @@ const GREETING = [
   "and this is my personal site.",
 ];
 
-const FILES: Record<string, () => string> = {
-  "bio.txt": () => profile.bio,
-  "skills.txt": () => skillClusters.map((c) => `${c.label}\n  ${c.modules.join(", ")}`).join("\n"),
-  "contact.txt": () => `Email     ${profile.email}\nGitHub    ${profile.github}\nLinkedIn  ${profile.linkedin}`,
-  "education.txt": () => profile.education,
-};
-
 const HELP: [string, string][] = [
   ["startx", "start the desktop"],
   ["projects", "list every project"],
@@ -44,7 +39,8 @@ const HELP: [string, string][] = [
   ["experience", "clubs and roles"],
   ["contact", "where to reach me"],
   ["resume", "open my résumé"],
-  ["ls, cat <file>", "look around"],
+  ["ls, cd, cat, tree, pwd", "look around: this is a real folder tree"],
+  ["mkdir, touch, rm, echo > file", "change it"],
   ["neofetch", "about this machine"],
   ["portrait", "me, in characters"],
   ["stats", "live GitHub numbers"],
@@ -54,10 +50,18 @@ const HELP: [string, string][] = [
 ];
 
 const COMMANDS = [
-  "startx", "projects", "demo", "open", "about", "experience", "contact", "resume", "ls", "cat", "neofetch", "portrait",
+  "startx", "projects", "demo", "open", "about", "experience", "contact", "resume", "ls", "cd", "pwd", "tree", "mkdir", "touch", "rm", "uname", "hostname", "apt", "cat", "neofetch", "portrait",
   "stats", "snake", "pong", "invaders", "guess", "clear", "history", "echo", "date", "reboot", "shutdown", "help",
   "whoami", "sudo", "exit",
 ];
+
+const PATH_COMMANDS = ["cat", "cd", "ls", "tree", "rm", "touch", "mkdir"];
+/** Every path that could complete what has been typed so far. */
+function pathsFor(typed: string, cwd: string[]) {
+  const base = typed.slice(0, typed.lastIndexOf("/") + 1);
+  const dir = find(resolve(cwd, base || "."));
+  return typeof dir === "object" ? names(dir).map((n) => base + n + (typeof dir[n] === "object" ? "/" : "")) : [];
+}
 
 const pad = (rows: [string, string][]) => {
   const w = Math.max(...rows.map(([a]) => a.length)) + 3;
@@ -92,6 +96,7 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
     tty ? [] : [{ kind: "note", text: "Type 'help' and press ENTER to see the commands." }],
   );
   const [input, setInput] = useState("");
+  const [cwd, setCwd] = useState(HOME);
   const [past, setPast] = useState<string[]>([]);
   const [cursor, setCursor] = useState(0); // steps back through `past`
   const [game, setGame] = useState<Game | null>(start && start in GAMES ? (start as Game) : null);
@@ -131,7 +136,7 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [entries, game, ready]);
 
-  const print = (text: string, kind: Kind = "out") => setEntries((e) => [...e, { kind, text }]);
+  const print = (text: string, kind: Kind = "out") => setEntries((e) => [...e, { kind, text, cwd: show(cwd) }]);
   /** From the console, opening an app also brings the desktop up. */
   const launch: typeof os.open = (app, arg) => {
     if (tty) os.startDesktop();
@@ -149,7 +154,11 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
     }
     print(line, "in");
     setPast((p) => [...p, line]);
-    const [name, ...args] = line.split(/\s+/);
+    // `… > file` and `… >> file` write what the command would have printed.
+    const [, left, arrow, target] = line.match(/^(.*?)\s*(>>?)\s*(\S+)$/) ?? [null, line];
+    const [name, ...args] = left.split(/\s+/);
+    const flags = args.filter((a) => a.startsWith("-")).join("");
+    const paths = args.filter((a) => !a.startsWith("-"));
     const cmd = name.toLowerCase();
 
     switch (cmd) {
@@ -178,16 +187,69 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
       case "experience":
         return print(experience.map((e) => `${e.role}, ${e.org}\n  ${e.time}`).join("\n"));
       case "contact":
-        return print(FILES["contact.txt"]());
+        return print(String(find([...HOME, "contact.txt"]) ?? "That file is gone. Did you rm it?"));
       case "resume":
         return launch("resume");
-      case "ls":
-        return print([...Object.keys(FILES), "projects/"].join("   "));
-      case "cat": {
-        const f = args[0] ?? "";
-        if (FILES[f]) return print(FILES[f]());
-        return print(f ? `cat: ${f}: No such file` : "cat: which file? Try 'ls'.", "err");
+      case "pwd":
+        return print(`/${cwd.join("/")}`);
+      case "cd": {
+        const to = resolve(cwd, paths[0]);
+        const node = find(to);
+        if (node === undefined) return print(`cd: ${paths[0]}: No such file or directory`, "err");
+        if (typeof node === "string") return print(`cd: ${paths[0]}: Not a directory`, "err");
+        return setCwd(to);
       }
+      case "ls": {
+        const node = find(resolve(cwd, paths[0] ?? "."));
+        if (node === undefined) return print(`ls: cannot access '${paths[0]}': No such file or directory`, "err");
+        if (typeof node === "string") return print(paths[0]);
+        const list = names(node).map((n) => ({ name: n, dir: typeof node[n] === "object" }));
+        if (flags.includes("l")) {
+          return print(list.map((f) => `${f.dir ? "drwxr-xr-x" : "-rw-r--r--"}  guest  ${String(f.dir ? Object.keys(node[f.name]).length : new Blob([node[f.name] as string]).size).padStart(6)}  ${f.name}${f.dir ? "/" : ""}`).join("\n"));
+        }
+        return setEntries((e) => [...e, { kind: "out", text: "", list }]);
+      }
+      case "tree": {
+        const node = find(resolve(cwd, paths[0] ?? "."));
+        return typeof node === "object" ? print(`${paths[0] ?? "."}\n${tree(node)}`) : print(`tree: ${paths[0]}: Not a directory`, "err");
+      }
+      case "cat": {
+        if (!paths.length) return print("cat: which file? Try 'ls'.", "err");
+        for (const p of paths) {
+          const node = find(resolve(cwd, p));
+          if (typeof node === "string") print(node);
+          else print(`cat: ${p}: ${node ? "Is a directory" : "No such file or directory"}`, "err");
+        }
+        return;
+      }
+      case "mkdir":
+      case "touch":
+        if (!paths.length) return print(`${cmd}: missing operand`, "err");
+        for (const p of paths) {
+          const at = resolve(cwd, p);
+          if (find(at) !== undefined) {
+            if (cmd === "mkdir") print(`mkdir: cannot create directory '${p}': File exists`, "err");
+          } else if (!put(at, cmd === "mkdir" ? {} : "")) print(`${cmd}: cannot create '${p}': No such file or directory`, "err");
+        }
+        return;
+      case "rm":
+        if (!paths.length) return print("rm: missing operand", "err");
+        for (const p of paths) {
+          const at = resolve(cwd, p);
+          const node = find(at);
+          if (node === undefined) print(`rm: cannot remove '${p}': No such file or directory`, "err");
+          else if (typeof node === "object" && !/r/i.test(flags)) print(`rm: cannot remove '${p}': Is a directory`, "err");
+          else if (at.every((part, i) => cwd[i] === part)) print(`rm: refusing to remove '${p}': you are standing in it`, "err");
+          else remove(at);
+        }
+        return;
+      case "uname":
+        return print(flags.includes("a") ? `Next.js anasarfeen ${os.info.build ?? ""} ${navigator.platform}` : "Next.js");
+      case "hostname":
+        return print("anasarfeen");
+      case "apt":
+      case "apt-get":
+        return print("E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock, are you root?", "err");
       case "neofetch":
         return print(neofetch(os.info.build), "art");
       case "portrait":
@@ -216,7 +278,15 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
       case "history":
         return print([...past, line].map((h, i) => `${String(i + 1).padStart(3)}  ${h}`).join("\n"));
       case "echo":
-        return print(args.join(" "));
+        {
+          const text = args.join(" ").replace(/^(["'])(.*)\1$/, "$2");
+          if (!target) return print(text);
+          const at = resolve(cwd, target);
+          const old = find(at);
+          if (typeof old === "object") return print(`bash: ${target}: Is a directory`, "err");
+          if (!put(at, arrow === ">>" && old ? `${old}\n${text}` : text)) print(`bash: ${target}: No such file or directory`, "err");
+          return;
+        }
       case "date":
         return print(new Date().toString());
       case "sudo":
@@ -240,12 +310,18 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
       setInput(next ? past[past.length - next] : "");
     } else if (e.key === "Tab" && input.trim()) {
       const parts = input.trimStart().split(/\s+/);
-      const pool = parts.length === 1 ? COMMANDS : parts[0] === "open" ? projects.map((p) => p.id) : parts[0] === "demo" ? demos.map((d) => d.id) : parts[0] === "cat" ? Object.keys(FILES) : [];
+      const pool = parts.length === 1 ? COMMANDS : parts[0] === "open" ? projects.map((p) => p.id) : parts[0] === "demo" ? demos.map((d) => d.id) : PATH_COMMANDS.includes(parts[0]) ? pathsFor(parts[parts.length - 1], cwd) : [];
       const hits = pool.filter((c) => c.startsWith(parts[parts.length - 1]));
       if (!hits.length) return;
       e.preventDefault();
       if (hits.length === 1) setInput([...parts.slice(0, -1), hits[0]].join(" ") + (parts.length === 1 ? " " : ""));
-      else print(hits.join("   "), "note");
+      else {
+        // Fill in as much as every match agrees on, like bash.
+        let same = hits[0];
+        while (!hits.every((h) => h.startsWith(same))) same = same.slice(0, -1);
+        if (same.length > parts[parts.length - 1].length) setInput([...parts.slice(0, -1), same].join(" "));
+        else print(hits.join("   "), "note");
+      }
     }
   };
 
@@ -286,11 +362,11 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
         {entries.map((e, i) =>
           e.kind === "in" ? (
             <p key={i} className="term__in">
-              <Prompt /> {e.text}
+              <Prompt cwd={e.cwd!} /> {e.text}
             </p>
           ) : (
-            <pre key={i} className={`term__${e.kind}`}>
-              {e.text}
+            <pre key={i} className={e.list ? "term__ls" : `term__${e.kind}`}>
+              {e.list ? e.list.map((f) => <span key={f.name} className={f.dir ? "term__dir" : undefined}>{f.name}</span>) : e.text}
             </pre>
           ),
         )}
@@ -312,7 +388,7 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
               void run(input);
             }}
           >
-            <Prompt />
+            <Prompt cwd={show(cwd)} />
             <input
               ref={inputRef}
               value={input}
@@ -331,6 +407,12 @@ export function Terminal({ tty = false, start }: { tty?: boolean; start?: string
   );
 }
 
-function Prompt() {
-  return <span className="term__prompt">guest@anasarfeen.dev ~$</span>;
+function Prompt({ cwd }: { cwd: string }) {
+  return (
+    <span className="term__prompt">
+      guest@anasarfeen<i>:</i>
+      <b>{cwd}</b>
+      <i>$</i>
+    </span>
+  );
 }

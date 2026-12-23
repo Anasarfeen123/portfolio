@@ -1,11 +1,12 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { demos } from "@/data/demos";
 import { projects } from "@/data/portfolio";
 import { appIds, apps } from "./apps";
-import { useOs, type AppId } from "./context";
+import { WORKSPACES } from "./area";
+import { RunningContext, useOs, type AppId } from "./context";
 import { AppIcon } from "./icons";
 
 type Hit = { key: string; app: AppId; arg?: string; title: string; note: string; text: string };
@@ -35,8 +36,9 @@ function search(query: string): Hit[] {
 
 /** Activities: a search box over the open windows, or over every app. The
  * windows themselves are shrunk into place by the shell. */
-export function Overview({ showApps, onSearching, onClose }: { showApps: boolean; onSearching: (busy: boolean) => void; onClose: () => void }) {
+export function Overview({ ws, onWorkspace, showApps, onSearching, onClose }: { ws: number; onWorkspace: (ws: number) => void; showApps: boolean; onSearching: (busy: boolean) => void; onClose: () => void }) {
   const os = useOs();
+  const wins = useContext(RunningContext);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -101,7 +103,26 @@ export function Overview({ showApps, onSearching, onClose }: { showApps: boolean
           <p className="over__none">Nothing matches “{query.trim()}”. Try a technology, like Python.</p>
         )
       ) : (
-        showApps && (
+        <>
+        {!showApps && (
+          <div className="over__spaces" role="group" aria-label="Workspaces">
+            {Array.from({ length: WORKSPACES }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Workspace ${i + 1}`}
+                aria-current={i === ws ? "true" : undefined}
+                onClick={() => {
+                  onClose();
+                  onWorkspace(i);
+                }}
+              >
+                {wins.filter((w) => w.ws === i && !w.min).map((w) => <AppIcon key={w.app} id={w.app} size={26} />)}
+              </button>
+            ))}
+          </div>
+        )}
+        {showApps && (
           <ul className="over__apps">
             {appIds.map((id) => (
               <li key={id}>
@@ -112,7 +133,8 @@ export function Overview({ showApps, onSearching, onClose }: { showApps: boolean
               </li>
             ))}
           </ul>
-        )
+        )}
+        </>
       )}
     </div>
   );

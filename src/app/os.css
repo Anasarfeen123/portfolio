@@ -41,7 +41,8 @@
   --ui: var(--font-sans), system-ui, sans-serif;
   --dos: var(--font-dos), ui-monospace, monospace;
   --panel: 32px;
-  --dock: 70px;
+  --dock: 70px; /* what the dock takes from the left, */
+  --dock-b: 0px; /* and from the bottom */
 }
 
 [data-windows="dark"] {
@@ -58,13 +59,28 @@
   --link: #7cb8f5;
 }
 
+/* Accents, as in Ubuntu's settings. --orange is whichever is chosen. */
+[data-accent="orange"] { --orange: #e95420; --solid: #c7420f; }
+[data-accent="olive"] { --orange: #4b8501; --solid: #4b8501; }
+[data-accent="viridian"] { --orange: #03875b; --solid: #03875b; }
+[data-accent="prussiangreen"] { --orange: #308280; --solid: #308280; }
+[data-accent="blue"] { --orange: #0073e5; --solid: #0073e5; }
+[data-accent="purple"] { --orange: #7764d8; --solid: #7764d8; }
+[data-accent="magenta"] { --orange: #b34cb3; --solid: #b34cb3; }
+[data-accent="red"] { --orange: #da3450; --solid: #c9283f; }
+
 /* Wallpapers. The last one is drawn live, on a canvas (Warehouse.tsx). */
 :root,
-[data-wallpaper="rover"] {
+[data-wallpaper="rover"],
+[data-wallpaper="mascot"] {
   --wp-1: #2c0a28;
   --wp-2: #77216f;
   --wp-3: #e95420;
-  --wp-glow: #e8527a;
+  --wp-glow: #ff6f5e;
+  --wp-sun-1: #ffd9a0;
+  --wp-sun-2: #ff7a3c;
+  --wp-far: #b03a5b;
+  --wp-near: #2a0a26;
   --wp-face-1: #ff8a4f;
   --wp-face-2: #e2461a;
   --wp-pupil: #2c0a28;
@@ -77,22 +93,37 @@
   --ray: 255, 221, 128;
 }
 [data-wallpaper="dusk"] {
-  --wp-1: #5e2750;
-  --wp-2: #dd4a2f;
-  --wp-3: #ffb35c;
-  --wp-glow: #ffc46b;
-  --wp-face-1: #8a3b78;
-  --wp-face-2: #4c1b45;
-  --wp-pupil: #2c0a28;
+  --wp-1: #5b3a78;
+  --wp-2: #e0655a;
+  --wp-3: #ffc978;
+  --wp-glow: #ffd58a;
+  --wp-sun-1: #fff6da;
+  --wp-sun-2: #ffc65c;
+  --wp-far: #e58a5f;
+  --wp-near: #4a1f45;
+  --wp-pupil: #35122f;
 }
 [data-wallpaper="jade"] {
-  --wp-1: #06202e;
-  --wp-2: #0f6b66;
-  --wp-3: #9fce7b;
-  --wp-glow: #4cc9a6;
-  --wp-face-1: #ff9a5c;
-  --wp-face-2: #e2461a;
-  --wp-pupil: #06202e;
+  --wp-1: #04202c;
+  --wp-2: #0d6661;
+  --wp-3: #a6d48a;
+  --wp-glow: #6fdcb0;
+  --wp-sun-1: #f8ffdc;
+  --wp-sun-2: #bfe48e;
+  --wp-far: #3b9a80;
+  --wp-near: #04222b;
+  --wp-pupil: #04202c;
+}
+[data-wallpaper="night"] {
+  --wp-1: #070b1e;
+  --wp-2: #17275c;
+  --wp-3: #5a6fb8;
+  --wp-glow: #6d8ae6;
+  --wp-sun-1: #ffffff;
+  --wp-sun-2: #bccdf5;
+  --wp-far: #40559e;
+  --wp-near: #080d24;
+  --wp-pupil: #0a1028;
 }
 
 html {
@@ -222,6 +253,24 @@ body {
   color: #8ae234;
   font-weight: 700;
 }
+.term__prompt i {
+  color: #fff;
+  font-style: normal;
+  font-weight: 400;
+}
+.term__prompt b,
+.term__dir {
+  color: #729fcf;
+  font-weight: 700;
+}
+.term--tty .term__prompt i {
+  color: inherit;
+}
+.term__ls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
 .win .term__note {
   color: #d3bccb;
 }
@@ -330,6 +379,16 @@ body {
   width: 100%;
   height: 100%;
 }
+.wallpaper svg,
+.prefs__wall svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Every wallpaper has a darker version for the dark style, as in Ubuntu. */
+[data-windows="dark"] .wallpaper {
+  filter: brightness(0.78) saturate(1.05);
+}
 .pupil {
   transition: transform 90ms linear;
 }
@@ -366,11 +425,11 @@ body {
   background: rgba(255, 255, 255, 0.14);
 }
 .icons button:active {
-  background: rgba(233, 84, 32, 0.45);
+  background: color-mix(in srgb, var(--orange) 45%, transparent);
 }
 .sign {
   position: absolute;
-  bottom: 30px;
+  bottom: calc(var(--dock-b) + 30px);
   left: calc(var(--dock) + 34px);
   margin: 0;
   color: #fff;
@@ -417,6 +476,20 @@ body {
 .panel__btn:hover,
 .panel__btn[aria-expanded="true"] {
   background: var(--shell-2);
+}
+.panel__spaces {
+  gap: 6px;
+}
+.panel__spaces i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: #8c8c8c;
+  transition: width 180ms;
+}
+.panel__spaces [data-on] {
+  width: 30px;
+  background: #fff;
 }
 .panel__clock {
   position: absolute;
@@ -489,7 +562,7 @@ body {
   background: var(--solid);
 }
 .sys__tiles [aria-pressed="true"]:hover {
-  background: #d94d17;
+  filter: brightness(1.12);
 }
 
 /* ---------- dock ---------- */
@@ -503,8 +576,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: var(--dock);
+  width: 70px;
   padding: 6px 0;
+  transition: transform 180ms ease-out;
   background: rgba(24, 18, 23, 0.82);
 }
 .dock ul {
@@ -575,7 +649,7 @@ body {
 
 .over {
   position: absolute;
-  inset: var(--panel) 0 0 var(--dock);
+  inset: var(--panel) 0 var(--dock-b) var(--dock);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -583,7 +657,7 @@ body {
   padding: 26px 24px 40px;
   color: #fff;
 }
-[data-view] .wallpaper {
+.desk[data-view] .wallpaper {
   filter: blur(14px) brightness(0.5);
   scale: 1.06;
 }
@@ -618,6 +692,34 @@ body {
 }
 .over__find input::placeholder {
   color: #cfc8cc;
+}
+.over__spaces {
+  display: flex;
+  gap: 14px;
+  margin-top: 18px;
+}
+.over__spaces button {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 138px;
+  height: 82px;
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(var(--wp-1), var(--wp-2) 45%, var(--wp-far) 62%, var(--wp-near) 63%);
+  opacity: 0.75;
+  cursor: pointer;
+}
+.over__spaces button:hover,
+.over__spaces [aria-current] {
+  opacity: 1;
+}
+.over__spaces [aria-current] {
+  box-shadow: 0 0 0 3px var(--orange);
 }
 .over ul {
   margin: 0;
@@ -831,7 +933,7 @@ body {
   position: absolute;
   border: 1px solid var(--orange);
   border-radius: 3px;
-  background: rgba(233, 84, 32, 0.25);
+  background: color-mix(in srgb, var(--orange) 25%, transparent);
   pointer-events: none;
 }
 .icons [data-held] {
@@ -878,7 +980,7 @@ body {
   white-space: nowrap;
 }
 .icons [data-picked] {
-  background: rgba(233, 84, 32, 0.45);
+  background: color-mix(in srgb, var(--orange) 45%, transparent);
 }
 .lock {
   position: absolute;
@@ -970,7 +1072,7 @@ body {
   display: flex;
   flex-direction: column;
   width: min(var(--w), calc(100% - var(--dock) - 28px));
-  height: min(var(--h), calc(100% - var(--panel) - 56px));
+  height: min(var(--h), calc(100% - var(--panel) - var(--dock-b) - 56px));
   overflow: hidden;
   border-radius: 12px;
   background: var(--page);
@@ -993,6 +1095,10 @@ body {
 [data-windows="dark"] .win {
   color-scheme: dark;
 }
+.win[data-away] {
+  visibility: hidden;
+  transition: transform 260ms ease-out, visibility 0s 260ms;
+}
 .win[data-min] {
   visibility: hidden;
   opacity: 0;
@@ -1002,7 +1108,7 @@ body {
   border-radius: 0;
 }
 .win[data-max] {
-  inset: var(--panel) 0 0 var(--dock) !important;
+  inset: var(--panel) 0 var(--dock-b) var(--dock) !important;
   width: auto !important;
   height: auto !important;
   border-radius: 0;
@@ -1038,7 +1144,7 @@ body {
   z-index: 9000;
   border: 2px solid var(--orange);
   border-radius: 12px;
-  background: rgba(233, 84, 32, 0.3);
+  background: color-mix(in srgb, var(--orange) 30%, transparent);
   pointer-events: none;
 }
 .win__bar {
@@ -1381,6 +1487,32 @@ body {
 .prefs p {
   color: var(--text-2);
   font-size: 14px;
+}
+.prefs__accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.prefs__accents button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: #fff;
+  cursor: pointer;
+}
+.prefs__accents [aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--orange);
+}
+.rows select {
+  padding: 5px 10px;
+  border: 1px solid var(--edge-2);
+  border-radius: 7px;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
 }
 .prefs__about {
   display: grid;
@@ -1779,9 +1911,7 @@ body {
 .prefs__win[data-look="light"] { --look: #fafafa; --look-2: #dcdcdc; }
 .prefs__win[data-look="dark"] { --look: #242424; --look-2: #454545; }
 .prefs__wall {
-  background:
-    radial-gradient(circle at 60% 50%, var(--wp-face-1) 13px, transparent 14px),
-    linear-gradient(135deg, var(--wp-1), var(--wp-2) 55%, var(--wp-3));
+  overflow: hidden;
 }
 .prefs__wall[data-wallpaper="warehouse"] {
   background:
@@ -1968,7 +2098,7 @@ input.fm__path {
 }
 .fm__grid li > :active,
 .fm__list li > :active {
-  background: rgba(233, 84, 32, 0.3);
+  background: color-mix(in srgb, var(--orange) 30%, transparent);
 }
 .fm__icon {
   position: relative;
@@ -2000,7 +2130,7 @@ input.fm__path {
   left: 50%;
   width: 34%;
   height: 34%;
-  color: #7d2406;
+  color: color-mix(in srgb, var(--orange) 42%, #000);
   transform: translate(-50%, -50%);
 }
 .fm__icon i {
@@ -2649,6 +2779,59 @@ input.fm__path {
 .heat [data-level="4"] { background: #b83f18; }
 
 @media (min-width: 721px) {
+  [data-dock-side="bottom"] .desk {
+    --dock: 0px;
+    --dock-b: 70px;
+  }
+  [data-autohide] .desk {
+    --dock: 0px;
+    --dock-b: 0px;
+  }
+  [data-dock-side="bottom"] .dock {
+    top: auto;
+    bottom: 5px;
+    left: 50%;
+    flex-direction: row;
+    gap: 4px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+    height: 62px;
+    padding: 0 8px;
+    border-radius: 18px;
+    transform: translateX(-50%);
+  }
+  [data-dock-side="bottom"] .dock ul {
+    display: flex;
+    gap: 2px;
+  }
+  [data-dock-side="bottom"] .dock button {
+    width: min(58px, (100vw - 60px) / var(--n));
+    height: 56px;
+    margin: 3px 0;
+  }
+  [data-dock-side="bottom"] .dock [data-running]::before {
+    bottom: -1px;
+    left: calc(50% - 3px);
+  }
+  [data-dock-side="bottom"] .dock__rule {
+    width: 1px;
+    height: auto;
+    margin: 12px 6px;
+  }
+  [data-dock-side="bottom"] .dock__tip {
+    top: auto;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  /* A sliver stays at the edge to catch the pointer. */
+  [data-autohide] .desk:not([data-view]) .dock:not(:hover, :focus-within) {
+    transform: translateX(calc(-100% + 3px));
+    opacity: 0.01;
+  }
+  [data-autohide][data-dock-side="bottom"] .desk:not([data-view]) .dock:not(:hover, :focus-within) {
+    transform: translate(-50%, calc(100% + 2px));
+  }
   .icons li:not([data-shortcut]) {
     display: none;
   }
@@ -2674,11 +2857,18 @@ input.fm__path {
     --dock: 0px;
   }
   /* Bring the rover's face down into the gap between the icons and the name. */
-  svg.wallpaper {
+  div.wallpaper {
     right: 0;
     left: auto;
     width: calc(100vw + 55dvh);
     height: 130%;
+  }
+  /* The icons sit on top of the sun here, so tone it down behind them. */
+  div.wallpaper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(30, 8, 28, 0.62) 45%, transparent 62%);
   }
   .icons {
     right: 8px;
@@ -2703,7 +2893,8 @@ input.fm__path {
   .sign b {
     font-size: 34px;
   }
-  .dock {
+  .dock,
+  .over__spaces {
     display: none;
   }
   .over {
@@ -2860,7 +3051,10 @@ input.fm__path {
     animation: none;
   }
   .pupil,
-  .win {
+  .dock,
+  .win,
+  .win[data-min],
+  .win[data-away] {
     transition: none;
   }
   .cursor,

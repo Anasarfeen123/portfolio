@@ -7,7 +7,7 @@ import { getPhase, setPhase, subscribePhase, type Phase } from "@/lib/boot";
 import { appIds, apps } from "./apps";
 import { OsContext, RunningContext, type AppId, type MenuAt, type Notice, type Os, type SiteInfo } from "./context";
 import { Log, bootLines, shutdownLines } from "./Log";
-import { workArea } from "./area";
+import { WORKSPACES, isSmall, workArea } from "./area";
 import { DeskIcon } from "./DeskIcon";
 import { Dock } from "./Dock";
 import { AppIcon } from "./icons";
@@ -16,22 +16,23 @@ import { Menu } from "./Menu";
 import { Toast } from "./Notices";
 import { Overview } from "./Overview";
 import { Panel, type Popup } from "./Panel";
-import { WALLPAPERS, getWallpaper, saveSettings } from "@/lib/settings";
+import { nextWallpaper } from "@/lib/settings";
 import { Terminal } from "./Terminal";
 import { Wallpaper } from "./Wallpaper";
 import { Window, type Win } from "./Window";
 
 /** Windows as a list. The highest z that isn't minimised is the active one. */
-function openWin(wins: Win[], app: AppId, arg?: string): Win[] {
+function openWin(wins: Win[], ws: number, app: AppId, arg?: string): Win[] {
   const z = Math.max(0, ...wins.map((w) => w.z)) + 1;
   const existing = wins.find((w) => w.app === app);
   if (existing) return wins.map((w) => (w === existing ? { ...w, z, min: false, arg: arg ?? w.arg } : w));
   let slot = 0;
-  while (wins.some((w) => w.slot === slot)) slot++;
-  return [...wins, { app, arg, z, slot }];
+  while (wins.some((w) => w.ws === ws && w.slot === slot)) slot++;
+  return [...wins, { app, arg, z, slot, ws }];
 }
 
-const topOf = (wins: Win[]) => wins.filter((w) => !w.min).sort((a, b) => b.z - a.z)[0] as Win | undefined;
+const showing = (wins: Win[], ws: number) => wins.filter((w) => !w.min && w.ws === ws);
+const topOf = (wins: Win[], ws: number) => showing(wins, ws).sort((a, b) => b.z - a.z)[0] as Win | undefined;
 
 function titleOf(w: Win) {
   const project = w.app === "projects" && projects.find((p) => p.id === w.arg);
@@ -48,8 +49,8 @@ function pathOf(w: Win | undefined) {
 }
 
 /** Share the screen between every window that isn't minimised. */
-function tile(wins: Win[]): Win[] {
-  const shown = wins.filter((w) => !w.min);
+function tile(wins: Win[], ws: number): Win[] {
+  const shown = showing(wins, ws);
   const cols = Math.ceil(Math.sqrt(shown.length));
   const rows = Math.ceil(shown.length / cols);
   const gap = 8;
@@ -70,10 +71,10 @@ type Preview = { x: number; y: number; k: number };
 /** Where each open window goes, and how small, when the overview shows them
  * side by side. Measured from the page, as untouched windows sit where CSS
  * puts them. */
-function layOut(wins: Win[]): Partial<Record<AppId, Preview>> {
-  const shown = wins.filter((w) => !w.min).sort((a, b) => a.slot - b.slot);
+function layOut(wins: Win[], ws: number): Partial<Record<AppId, Preview>> {
+  const shown = showing(wins, ws).sort((a, b) => a.slot - b.slot);
   const area = workArea();
-  const top = area.y + 92, H = window.innerHeight - top - 56;
+  const top = area.y + (isSmall() ? 92 : 196), H = area.y + area.h - top - 40;
   const cols = Math.ceil(Math.sqrt(shown.length * (area.w > H ? 1 : 0.4)));
   const rows = Math.ceil(shown.length / cols);
   const cw = area.w / cols, ch = H / rows;
@@ -113,7 +114,9 @@ const SHORTCUTS: AppId[] = ["projects", "browser", "resume", "about"];
  */
 export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppId; arg?: string } }) {
   const phase = useSyncExternalStore<Phase | "server">(subscribePhase, getPhase, () => "server");
-  const [wins, setWins] = useState<Win[]>(() => (initial ? openWin([], initial.app, initial.arg) : []));
+  const [{ wins, ws }, setDesk] = useState<{ wins: Win[]; ws: number }>(() => ({ wins: initial ? openWin([], 0, initial.app, initial.arg) : [], ws: 0 }));
+  const setWins = useCallback((change: (wins: Win[], ws: number) => Win[]) => setDesk((d) => ({ ...d, wins: change(d.wins, d.ws) })), []);
+  const goTo = useCallback((to: number) => setDesk((d) => ({ ...d, ws: Math.max(0, Math.min(WORKSPACES - 1, to)) })), []);
   const [popup, setPopup] = useState<Popup>(null);
   const [menuAt, setMenuAt] = useState<MenuAt | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -125,7 +128,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
   const noticeId = useRef(0);
   const [overview, setOverview] = useState<{ apps: boolean; at: Partial<Record<AppId, Preview>> } | null>(null);
   const [searching, setSearching] = useState(false);
-  const top = topOf(wins);
+  const top = topOf(wins, ws);
   const path = pathOf(top);
   const keepUrl = top?.app === "error";
 
@@ -155,7 +158,8 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
   const os = useMemo<Os>(
     () => ({
       info,
-      open: (app, arg) => setWins((w) => openWin(w, app, arg)),
+      // An app that is already open is shown on the workspace it is on.
+      open: (app, arg) => setDesk((d) => ({ wins: openWin(d.wins, d.ws, app, arg), ws: d.wins.find((w) => w.app === app)?.ws ?? d.ws })),
       close: (app) => setWins((w) => w.filter((x) => x.app !== app)),
       menu: (e, items) => {
         e.preventDefault();
@@ -171,18 +175,18 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
         setPhase("desktop");
         window.setTimeout(() => notify("site", "Welcome to my desktop", "Everything opens. Start with my projects: the ones with a green badge run right here.", "projects"), 1500);
         // The first thing a visitor sees should say whose desktop this is.
-        if (!window.matchMedia("(max-width: 720px)").matches) setWins((w) => (w.length ? w : openWin(w, "about")));
+        if (!window.matchMedia("(max-width: 720px)").matches) setWins((w, at) => (w.length ? w : openWin(w, at, "about")));
       },
       reboot: () => {
-        setWins([]);
+        setDesk({ wins: [], ws: 0 });
         setPhase("boot");
       },
       shutdown: () => {
-        setWins([]);
+        setDesk({ wins: [], ws: 0 });
         setPhase("off");
       },
     }),
-    [info, notify],
+    [info, notify, setWins],
   );
 
   const minimise = (app: AppId) => setWins((w) => w.map((x) => (x.app === app ? minimised(x) : x)));
@@ -196,9 +200,9 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
     (appsToo: boolean) => {
       setPopup(null);
       setSearching(false);
-      setOverview({ apps: appsToo || !wins.some((w) => !w.min), at: layOut(wins) });
+      setOverview({ apps: appsToo || !wins.some((w) => !w.min), at: layOut(wins, ws) });
     },
-    [wins],
+    [wins, ws],
   );
   useEffect(() => {
     if (!overview) return;
@@ -211,8 +215,8 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
     };
   }, [overview, closeOverview]);
 
-  const tileAll = useCallback(() => setWins((w) => (w.some((x) => !x.min) ? tile(w) : w)), []);
-  const showDesktop = useCallback(() => setWins((w) => w.map(minimised)), []);
+  const tileAll = useCallback(() => setWins((w, at) => (showing(w, at).length ? tile(w, at) : w)), [setWins]);
+  const showDesktop = useCallback(() => setWins((w, at) => w.map((x) => (x.ws === at ? minimised(x) : x))), [setWins]);
 
   // Keys that belong to the desktop rather than to a window. `code`, not
   // `key`: with Alt held, many keyboard layouts produce another character.
@@ -224,6 +228,11 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
         fn();
       };
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyK") return act(() => (overview ? closeOverview() : openOverview(false)));
+      if (e.ctrlKey && e.altKey && (e.code === "ArrowLeft" || e.code === "ArrowRight"))
+        return act(() => {
+          closeOverview();
+          goTo(ws + (e.code === "ArrowLeft" ? -1 : 1));
+        });
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (e.code === "KeyL") return act(os.lock);
       if (e.code === "KeyT") return act(tileAll);
@@ -233,12 +242,12 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
           const list = switcher?.list ?? [...wins].sort((a, b) => b.z - a.z).map((w) => w.app);
           if (list.length) setSwitcher({ list, at: ((switcher?.at ?? 0) + 1) % list.length });
         });
-      if (e.code === "KeyM") return act(() => setWins((w) => w.map((x) => (x === topOf(w) ? { ...x, max: !x.max } : x))));
-      if (e.code === "KeyQ") return act(() => setWins((w) => w.filter((x) => x !== topOf(w))));
+      if (e.code === "KeyM") return act(() => setWins((w, at) => w.map((x) => (x === topOf(w, at) ? { ...x, max: !x.max } : x))));
+      if (e.code === "KeyQ") return act(() => setWins((w, at) => w.filter((x) => x !== topOf(w, at))));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tileAll, showDesktop, overview, openOverview, closeOverview, os, switcher, wins]);
+  }, [tileAll, showDesktop, overview, openOverview, closeOverview, os, switcher, wins, ws, goTo, setWins]);
 
   // Letting go of Alt goes to the window picked in the switcher.
   useEffect(() => {
@@ -287,7 +296,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
     window.addEventListener("pointercancel", stop);
   };
 
-  const running = useMemo(() => wins.map((w) => ({ app: w.app, title: titleOf(w), z: w.z, min: w.min })), [wins]);
+  const running = useMemo(() => wins.map((w) => ({ app: w.app, title: titleOf(w), z: w.z, ws: w.ws, min: w.min })), [wins]);
   const toConsole = useCallback(() => setPhase("tty"), []);
   const powerOn = useCallback(() => setPhase("boot"), []);
   const lines = useMemo(() => bootLines(info.build), [info.build]);
@@ -306,7 +315,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
         onContextMenu={(e) => {
           // Inside windows the browser's own menu is more useful.
           if ((e.target as HTMLElement).closest(".win, .panel, .dock, .over, .lock")) return;
-          const idle = !wins.some((w) => !w.min);
+          const idle = !showing(wins, ws).length;
           os.menu(e, [
             { label: "Search", keys: "Ctrl K", run: () => openOverview(false) },
             { label: "Open in Terminal", run: () => os.open("terminal") },
@@ -314,7 +323,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
             { label: "Tile windows", keys: "Alt T", run: tileAll, off: idle },
             { label: "Show the desktop", keys: "Alt D", run: showDesktop, off: idle },
             null,
-            { label: "Next background", run: () => saveSettings({ wallpaper: WALLPAPERS[(WALLPAPERS.findIndex((w) => w.id === getWallpaper()) + 1) % WALLPAPERS.length].id }) },
+            { label: "Next background", run: nextWallpaper },
             { label: "Settings", run: () => os.open("settings") },
           ]);
         }}
@@ -323,7 +332,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
           {profile.name}, {profile.role}
         </h1>
         <Wallpaper />
-        <Panel notices={notices} onDismiss={dismiss} overview={!!overview} popup={popup} setPopup={setPopup} onActivities={() => (overview ? closeOverview() : openOverview(false))} />
+        <Panel ws={ws} onWorkspace={goTo} notices={notices} onDismiss={dismiss} overview={!!overview} popup={popup} setPopup={setPopup} onActivities={() => (overview ? closeOverview() : openOverview(false))} />
         <main>
           <ul className="icons">
             {appIds.map((id) => (
@@ -336,7 +345,7 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
             <b>{profile.name}</b>
             {profile.role}
           </p>
-          {overview && <Overview showApps={overview.apps} onSearching={setSearching} onClose={closeOverview} />}
+          {overview && <Overview ws={ws} onWorkspace={goTo} showApps={overview.apps} onSearching={setSearching} onClose={closeOverview} />}
           {wins.map((w) => {
             const { View } = apps[w.app];
             return (
@@ -346,6 +355,8 @@ export function Shell({ info, initial }: { info: SiteInfo; initial?: { app: AppI
                 active={w === top}
                 title={titleOf(w)}
                 preview={overview?.at[w.app]}
+                away={w.ws - ws}
+                onMove={(to) => setDesk((d) => ({ wins: d.wins.map((x) => (x.app === w.app ? { ...x, ws: to } : x)), ws: to }))}
                 onFocus={() => {
                   if (overview) closeOverview();
                   if (w !== top) os.open(w.app);

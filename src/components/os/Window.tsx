@@ -3,14 +3,14 @@
 import { Minus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apps } from "./apps";
-import { BAR, DOCK, isSmall, workArea } from "./area";
+import { BAR, WORKSPACES, isSmall, workArea } from "./area";
 import { useOs, type AppId } from "./context";
 import { AppIcon } from "./icons";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 /** `back` is the size to return to when a snapped window is pulled free; `to`
  * is how far its dock icon is, for shrinking into it. */
-export type Win = { app: AppId; arg?: string; z: number; slot: number; rect?: Rect; back?: Rect; max?: boolean; min?: boolean; to?: { x: number; y: number } };
+export type Win = { app: AppId; arg?: string; z: number; slot: number; ws: number; rect?: Rect; back?: Rect; max?: boolean; min?: boolean; to?: { x: number; y: number } };
 
 const EDGES = ["n", "e", "s", "w", "ne", "nw", "se", "sw"] as const;
 type Zone = "left" | "right" | "top";
@@ -24,7 +24,7 @@ const zoneRect = (z: Zone): Rect => {
  * it can be rendered on the server; after that it keeps an explicit rect.
  * Dragged to a side it takes that half, dragged to the top it fills the
  * screen. On small screens CSS makes every window fill the space anyway. */
-export function Window({ win, active, title, preview, onFocus, onChange, onMinimise, onClose, children }: {
+export function Window({ win, active, title, preview, away, onFocus, onChange, onMove, onMinimise, onClose, children }: {
   win: Win;
   active: boolean;
   title: string;
@@ -32,6 +32,10 @@ export function Window({ win, active, title, preview, onFocus, onChange, onMinim
   preview?: { x: number; y: number; k: number };
   onFocus: () => void;
   onChange: (patch: Partial<Win>) => void;
+  /** How many workspaces to the right of the current one it is. */
+  away: number;
+  /** Send it to another workspace. */
+  onMove: (ws: number) => void;
   onMinimise: () => void;
   onClose: () => void;
   children: React.ReactNode;
@@ -81,7 +85,7 @@ export function Window({ win, active, title, preview, onFocus, onChange, onMinim
       (m, dx, dy) => {
         if (!moving && Math.hypot(dx, dy) < 4) return;
         moving = true;
-        target = m.clientX <= DOCK - 20 ? "left" : m.clientX >= window.innerWidth - 6 ? "right" : m.clientY <= BAR - 8 ? "top" : null;
+        target = m.clientX <= Math.max(6, workArea().x - 20) ? "left" : m.clientX >= window.innerWidth - 6 ? "right" : m.clientY <= BAR - 8 ? "top" : null;
         setZone(target);
         onChange({
           max: false,
@@ -126,6 +130,7 @@ export function Window({ win, active, title, preview, onFocus, onChange, onMinim
     : ({ "--w": `${w}px`, "--h": `${h}px`, "--slot": win.slot, zIndex: win.z } as React.CSSProperties);
   if (preview) style.transform = `translate(${preview.x}px, ${preview.y}px) scale(${preview.k})`;
   else if (win.min && win.to) style.transform = `translate(${win.to.x}px, ${win.to.y}px) scale(0.06)`;
+  else if (away) style.transform = `translateX(${away * 100}vw)`;
   const snap = (z: Zone) => onChange({ max: false, rect: zoneRect(z), back: win.back ?? bounds() });
   const ghost = zone && zoneRect(zone);
 
@@ -139,6 +144,7 @@ export function Window({ win, active, title, preview, onFocus, onChange, onMinim
         role="dialog"
         aria-label={title}
         tabIndex={-1}
+        data-away={(!!away && !preview) || undefined}
         data-min={win.min || undefined}
         data-app={win.app}
         data-active={active || undefined}
@@ -157,6 +163,9 @@ export function Window({ win, active, title, preview, onFocus, onChange, onMinim
               null,
               { label: "Left half", run: () => snap("left") },
               { label: "Right half", run: () => snap("right") },
+              null,
+              { label: "Move to workspace on the left", run: () => onMove(win.ws - 1), off: win.ws === 0 },
+              { label: "Move to workspace on the right", run: () => onMove(win.ws + 1), off: win.ws === WORKSPACES - 1 },
               null,
               { label: "Close", keys: "Alt Q", run: onClose },
             ])

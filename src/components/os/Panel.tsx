@@ -2,7 +2,8 @@
 
 import { BatteryCharging, BatteryMedium, ChevronLeft, ChevronRight, Image as ImageIcon, Lock, Maximize, Moon, Power, RotateCcw, Settings, Sun, SunMoon, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { WALLPAPERS, getWallpaper, saveSettings } from "@/lib/settings";
+import { nextWallpaper, saveSettings } from "@/lib/settings";
+import { WORKSPACES } from "./area";
 import { useOs, type Notice } from "./context";
 import { NoticeCard } from "./Notices";
 import { useBrightness, useNight, useWindows } from "./SettingsApp";
@@ -50,7 +51,7 @@ function useBattery() {
 }
 
 /** The bar along the top: Activities, clock, and the system menu. */
-export function Panel({ overview, popup, setPopup, onActivities, notices, onDismiss }: { notices: Notice[]; onDismiss: (id?: number) => void; overview: boolean; popup: Popup; setPopup: (p: Popup) => void; onActivities: () => void }) {
+export function Panel({ overview, popup, setPopup, onActivities, notices, onDismiss, ws, onWorkspace }: { ws: number; onWorkspace: (ws: number) => void; notices: Notice[]; onDismiss: (id?: number) => void; overview: boolean; popup: Popup; setPopup: (p: Popup) => void; onActivities: () => void }) {
   const ref = useRef<HTMLElement>(null);
   const online = useSyncExternalStore(onlineChange, () => navigator.onLine, () => true);
   const battery = useBattery();
@@ -80,8 +81,10 @@ export function Panel({ overview, popup, setPopup, onActivities, notices, onDism
 
   return (
     <header className="panel" ref={ref}>
-      <button type="button" className="panel__btn" aria-expanded={overview} title="Overview and search (Ctrl K)" onClick={onActivities}>
-        Activities
+      <button type="button" className="panel__btn panel__spaces" aria-label="Activities" aria-expanded={overview} title="Overview and search (Ctrl K)" onClick={onActivities} onWheel={(e) => onWorkspace(ws + Math.sign(e.deltaY))}>
+        {Array.from({ length: WORKSPACES }, (_, i) => (
+          <i key={i} data-on={i === ws || undefined} />
+        ))}
       </button>
       <Clock open={popup === "calendar"} onToggle={() => toggle("calendar")} notices={notices} onDismiss={onDismiss} />
       <button type="button" className="panel__btn panel__tray" aria-label="System menu" aria-expanded={popup === "system"} onClick={() => toggle("system")}>
@@ -113,7 +116,6 @@ function SystemMenu({ onDone }: { onDone: () => void }) {
     onDone();
     fn();
   };
-  const next = () => saveSettings({ wallpaper: WALLPAPERS[(WALLPAPERS.findIndex((w) => w.id === getWallpaper()) + 1) % WALLPAPERS.length].id });
   return (
     <div className="sys">
       <div className="sys__top">
@@ -142,7 +144,7 @@ function SystemMenu({ onDone }: { onDone: () => void }) {
         <button type="button" aria-pressed={night} onClick={() => saveSettings({ night: !night })}>
           <SunMoon size={17} /> Night Light
         </button>
-        <button type="button" onClick={next}>
+        <button type="button" onClick={nextWallpaper}>
           <ImageIcon size={17} /> Background
         </button>
         {/* iPhones can't put a page in full screen. */}

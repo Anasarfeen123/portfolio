@@ -1,11 +1,12 @@
 "use client";
 
-import { Info, Keyboard, Monitor, Palette, type LucideIcon } from "lucide-react";
+import { Check, Info, Keyboard, Monitor, Palette, PanelLeft, type LucideIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { projects } from "@/data/portfolio";
-import { WALLPAPERS, getBrightness, getNight, getWallpaper, getWindows, saveSettings, subscribeSettings } from "@/lib/settings";
+import { ACCENTS, WALLPAPERS, getAccent, getAutohide, getBrightness, getDock, getNight, getWallpaper, getWindows, saveSettings, subscribeSettings, type Accent } from "@/lib/settings";
 import { useOs } from "./context";
 import { AppIcon } from "./icons";
+import { Drawing } from "./Wallpaper";
 
 export const useWindows = () => useSyncExternalStore(subscribeSettings, getWindows, () => "light" as const);
 export const useBrightness = () => useSyncExternalStore(subscribeSettings, getBrightness, () => 100);
@@ -14,6 +15,7 @@ export const useNight = () => useSyncExternalStore(subscribeSettings, getNight, 
 const KEYS: [string[], string][] = [
   [["Ctrl", "K"], "Open the overview and search"],
   [["Alt", "`"], "Switch windows: hold Alt, tap ` to move along"],
+  [["Ctrl", "Alt", "← →"], "Change workspace"],
   [["Alt", "M"], "Maximise, or restore"],
   [["Alt", "Q"], "Close the window"],
   [["Alt", "T"], "Tile all windows"],
@@ -23,6 +25,7 @@ const KEYS: [string[], string][] = [
 
 const PAGES: [string, LucideIcon, () => React.ReactNode][] = [
   ["Appearance", Palette, Appearance],
+  ["Dock", PanelLeft, DockPage],
   ["Display", Monitor, Display],
   ["Keyboard", Keyboard, Keys],
   ["About", Info, About],
@@ -47,7 +50,12 @@ export function SettingsApp() {
   );
 }
 
+const ACCENT_NAMES: Record<Accent, string> = {
+  orange: "Orange", olive: "Olive", viridian: "Viridian", prussiangreen: "Prussian green", blue: "Blue", purple: "Purple", magenta: "Magenta", red: "Red",
+};
+
 function Appearance() {
+  const accent = useSyncExternalStore(subscribeSettings, getAccent, () => "orange" as const);
   const windows = useWindows();
   const wallpaper = useSyncExternalStore(subscribeSettings, getWallpaper, () => "rover" as const);
   return (
@@ -61,14 +69,59 @@ function Appearance() {
           </button>
         ))}
       </div>
+      <h3 id="pref-accent">Accent colour</h3>
+      <div className="prefs__accents" role="group" aria-labelledby="pref-accent">
+        {ACCENTS.map((a) => (
+          <button key={a} type="button" data-accent={a} aria-label={ACCENT_NAMES[a]} title={ACCENT_NAMES[a]} aria-pressed={accent === a} onClick={() => saveSettings({ accent: a })}>
+            {accent === a && <Check size={18} strokeWidth={3} />}
+          </button>
+        ))}
+      </div>
       <h3 id="pref-wallpaper">Background</h3>
       <div className="prefs__row" role="group" aria-labelledby="pref-wallpaper">
         {WALLPAPERS.map((f) => (
           <button key={f.id} type="button" aria-pressed={wallpaper === f.id} onClick={() => saveSettings({ wallpaper: f.id })}>
-            <i className="prefs__wall" data-wallpaper={f.id} />
+            <i className="prefs__wall" data-wallpaper={f.id}>
+              {f.id !== "warehouse" && <Drawing id={f.id} />}
+            </i>
             {f.name}
           </button>
         ))}
+      </div>
+    </>
+  );
+}
+
+function DockPage() {
+  const side = useSyncExternalStore(subscribeSettings, getDock, () => "left" as const);
+  const autohide = useSyncExternalStore(subscribeSettings, getAutohide, () => false);
+  return (
+    <>
+      <h3>Dock</h3>
+      <div className="rows">
+        <label>
+          <span>
+            Auto-hide the dock
+            <small>It comes back when the pointer touches the edge</small>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={autohide} onChange={(e) => saveSettings({ autohide: e.target.checked })} />
+        </label>
+        <label>
+          Position on screen
+          <select value={side} onChange={(e) => saveSettings({ dock: e.target.value as "left" | "bottom" })}>
+            <option value="left">Left</option>
+            <option value="bottom">Bottom</option>
+          </select>
+        </label>
+        <div>
+          <span>
+            Pinned apps
+            <small>Right-click an app in the dock to pin or unpin it</small>
+          </span>
+          <button type="button" className="btn" onClick={() => saveSettings({ pins: null })}>
+            Reset
+          </button>
+        </div>
       </div>
     </>
   );

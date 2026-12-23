@@ -97,6 +97,8 @@ export async function POST(request: Request) {
     }).finally(() => clearTimeout(timeout));
 
     if (!groqRes.ok) {
+      // 401 means the key is wrong or revoked, 404 that the model was retired.
+      console.error("ai-chat: Groq refused", groqRes.status, await groqRes.text().catch(() => ""));
       return NextResponse.json({ error: "AI provider error — try again in a moment." }, { status: 502 });
     }
 

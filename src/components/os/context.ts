@@ -30,7 +30,7 @@ export type Os = {
 };
 
 /** Every open window, for the System Monitor. */
-export const RunningContext = createContext<{ app: AppId; title: string; z: number; min?: boolean }[]>([]);
+export const RunningContext = createContext<{ app: AppId; title: string; z: number; ws: number; min?: boolean }[]>([]);
 
 export const OsContext = createContext<Os | null>(null);
 

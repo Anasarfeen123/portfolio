@@ -526,7 +526,7 @@ export const apps: Record<AppId, AppDef> = {
   editor: { title: "Text Editor", size: [720, 520], View: EditorApp },
   calculator: { title: "Calculator", size: [360, 560], View: CalculatorApp },
   monitor: { title: "System Monitor", size: [680, 560], View: MonitorApp },
-  settings: { title: "Settings", size: [800, 540], View: SettingsApp },
+  settings: { title: "Settings", size: [800, 660], View: SettingsApp },
   trash: { title: "Trash", size: [660, 380], View: TrashApp },
   site: { title: "About Site", size: [700, 620], path: "/changelog", View: AboutSite },
   error: { title: "404", size: [500, 270], View: NotFound },

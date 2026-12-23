@@ -6,14 +6,14 @@ The personal site of Anas Arfeen, dressed as a small Linux machine. It boots, gr
 
 1. **Boot log**, once per browser tab and only on `/`. Skipped for reduced motion and for links to any other page.
 2. **Console** with a typed greeting and a working shell. Enter on an empty line (or the button) starts the desktop.
-3. **Desktop**: a dock, a top bar with a calendar and system menu, an Activities overview with search (Ctrl K), right-click menus, notifications, a lock screen, brightness and Night Light, and windows that drag, resize, snap to the edges, tile and shrink into the dock. Battery and connection in the top bar are the visitor's own. The first start opens About Me. On small screens every window fills the screen. The other shortcuts are listed in Settings.
+3. **Desktop**: a dock, a top bar with a calendar and system menu, an Activities overview with search (Ctrl K), three workspaces, right-click menus, notifications, a lock screen, brightness and Night Light, and windows that drag, resize, snap to the edges, tile and shrink into the dock. Battery and connection in the top bar are the visitor's own. The first start opens About Me. On small screens every window fills the screen. The other shortcuts are listed in Settings.
 4. **Shut down** and **Reboot**, from the menu or the shell.
 
 The current screen is a `data-phase` attribute on `<html>` (`src/lib/boot.ts`), set by an inline script before first paint. The desktop is always server-rendered underneath.
 
-Light or dark style and the wallpaper are attributes on `<html>` too (`src/lib/settings.ts`), saved in localStorage. Until someone picks, the style follows the system theme. To add a wallpaper, add it to `WALLPAPERS` and give it a `[data-wallpaper]` block of colours in `os.css`.
+Style, accent colour, wallpaper, brightness and the dock (side, auto-hide, pins) are attributes on `<html>` too (`src/lib/settings.ts`), saved in localStorage. Until someone picks, the style follows the system theme. To add a wallpaper, add it to `WALLPAPERS` and give it a `[data-wallpaper]` block of colours in `os.css`. That gives the dunes in new colours; a different picture also goes in `Drawing` (`Wallpaper.tsx`).
 
-The wallpapers are one SVG drawing in different colours (`Wallpaper.tsx`), except the live one (`Warehouse.tsx`): a canvas warehouse with a rover in it. Click the floor and it plans a route there (breadth-first search over a grid, smoothed by line of sight) while its 15 lidar rays are cast against the shelves. Left alone, it carries boxes from the shelves to the loading bay.
+The wallpapers are SVG drawings (`Wallpaper.tsx`), mostly the same dunes in different colours, except the live one (`Warehouse.tsx`): a canvas warehouse with a rover in it. Click the floor and it plans a route there (breadth-first search over a grid, smoothed by line of sight) while its 15 lidar rays are cast against the shelves. Left alone, it carries boxes from the shelves to the loading bay.
 
 ## Pages
 
@@ -53,6 +53,7 @@ src/components/os/
   Panel.tsx, Dock.tsx, Overview.tsx, Window.tsx
   Menu.tsx, Notices.tsx, LockScreen.tsx, DeskIcon.tsx
   Wallpaper.tsx, Warehouse.tsx
+  files.ts                the terminal's in-memory file system
   *App.tsx                the larger apps, one per file
   apps.tsx, *App.tsx      every app; add one to the `apps` registry and an icon to public/icons/
 src/data/                 portfolio.ts (content loader), media.ts (photos), changelog.ts, build-info.ts
