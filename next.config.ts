@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/projects", destination: "/work", permanent: true },
       { source: "/blog/:path*", destination: "/", permanent: true },
+      // Renamed, or folded into another project.
+      ...["work", "demos"].map((p) => ({ source: `/${p}/clanofcode`, destination: `/${p}/triage_tag`, permanent: true })),
+      { source: "/work/vit_recommendor", destination: "/work/collego", permanent: true },
       { source: "/til", destination: "/", permanent: true },
     ];
   },

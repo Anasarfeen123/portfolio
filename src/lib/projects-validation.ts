@@ -1,7 +1,7 @@
 import { projectCategories, type Project } from "@/data/portfolio";
 
 export const PROJECTS_PATH = "content/projects.json";
-export const PROJECT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const PROJECT_ID_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 
 type ProjectBody = Partial<Record<keyof Project, unknown>>;
 
@@ -42,7 +42,7 @@ export function validateProject(body: ProjectBody): { project: Project } | { err
         }))
     : undefined;
 
-  if (!PROJECT_ID_RE.test(id)) return { error: "Id must be lowercase letters, numbers, and hyphens." };
+  if (!PROJECT_ID_RE.test(id)) return { error: "Id must be lowercase letters, numbers, hyphens and underscores." };
   if (!title) return { error: "Title is required." };
   if (!repoName) return { error: "Repo name is required." };
   if (!projectCategories.includes(category as Project["category"])) return { error: "Invalid category." };

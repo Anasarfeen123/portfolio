@@ -33,7 +33,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const index = list.findIndex((p) => p.id === id);
     if (index === -1) return NextResponse.json({ error: "Project not found." }, { status: 404 });
 
-    list[index] = validated.project;
+    // The form has no field for `trashed`, so carry it over.
+    list[index] = { ...validated.project, ...(list[index].trashed ? { trashed: true } : {}) };
     await putFile(PROJECTS_PATH, JSON.stringify(list, null, 2) + "\n", `projects: update "${validated.project.title}"`, existing.sha);
   } catch (err) {
     console.error("admin: update project failed", err);
