@@ -14,7 +14,7 @@ export const photos: Photo[] = [
   {
     src: "/gallery/sih-team-radar.jpg",
     alt: "Five students standing in a courtyard, the centre one holding a laptop showing RADAR; Anas at far left",
-    caption: "Team RADAR after winning the Smart India Hackathon internal round. I'm at far left.",
+    caption: "Team RADAR at VIT Chennai's internal Smart India Hackathon. I'm at far left.",
   },
   {
     src: "/gallery/remics-podium.jpg",

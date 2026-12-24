@@ -73,14 +73,14 @@
     "title": "RADAR – Space Debris Collision Avoidance",
     "category": "AI & Machine Learning",
     "featured": true,
-    "signal": "Screens thousands of orbiting objects for close approaches and ranks the collision risk with machine learning. Won the Smart India Hackathon internal round.",
+    "signal": "Screens thousands of orbiting objects for close approaches and ranks the collision risk with machine learning. Reached Round 3 of VIT Chennai's internal Smart India Hackathon.",
     "problem": "Thousands of satellites and debris fragments share low Earth orbit, and operators need to know which close approaches are actually dangerous, and what manoeuvre would avoid them.",
     "architecture": [
       "Ingests live TLE data from Celestrak and propagates every object's orbit with SGP4 over a configurable horizon (e.g. 72 hours)",
       "Two-stage conjunction screening (coarse filter, then kd-tree fine filter), with collision probability from Foster's 2D method or Monte Carlo",
       "LightGBM risk ranking with SHAP explanations, minimum Δv avoidance manoeuvres from Hill's equations, served by FastAPI to a React + Cesium 3D dashboard"
     ],
-    "impact": "A five-person Smart India Hackathon build (Space Technology track) that won the internal round: an end-to-end space-situational-awareness pipeline from raw orbital data to a ranked, explained list of risks.",
+    "impact": "A five-person Smart India Hackathon build (Space Technology track) that reached Round 3 of VIT Chennai's internal hackathon: an end-to-end space-situational-awareness pipeline from raw orbital data to a ranked, explained list of risks.",
     "technologies": [
       "Python",
       "FastAPI",
